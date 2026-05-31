@@ -274,9 +274,12 @@
   <div class="dtab" id="tab-material">
     <span class="sec">選擇物件</span>
     <select class="mat-sel" id="matTarget">
-      <option value="backdrop">背板</option>
-      <option value="leftPanel">左側板</option>
-      <option value="rightPanel">右側板</option>
+      <option value="backdrop">背板（內面）</option>
+      <option value="backdropBack">背板（外面）</option>
+      <option value="leftPanel">左側板（內面）</option>
+      <option value="leftPanelOut">左側板（外面）</option>
+      <option value="rightPanel">右側板（內面）</option>
+      <option value="rightPanelOut">右側板（外面）</option>
       <option value="fascia">橫幅</option>
       <option value="carpet">地毯</option>
     </select>
@@ -395,7 +398,7 @@ const TC_URL    = 'https://esm.sh/three@0.165.0/examples/jsm/controls/TransformC
 const STORAGE_KEY = 'booth_state_v5';
 
 const DEFAULT_CFG = {backW:3,backH:3,leftD:3,leftH:3,showLeft:true,rightD:3,rightH:3,showRight:true,carpetW:3,carpetD:3,PT:0.04};
-const DEFAULT_COLORS = {backdrop:'#f0f0f8',leftPanel:'#f0f0f8',rightPanel:'#f0f0f8',carpet:'#e5e3ef',fascia:'#f0f0f8'};
+const DEFAULT_COLORS = {backdrop:'#f0f0f8',backdropBack:'#f0f0f8',leftPanel:'#f0f0f8',leftPanelOut:'#f0f0f8',rightPanel:'#f0f0f8',rightPanelOut:'#f0f0f8',carpet:'#e5e3ef',fascia:'#f0f0f8'};
 const WARM=0xffd890, COOL=0xf0f5ff;
 
 function resizeToDataUrl(src,maxPx,q,cb,isPng=false){const img=new Image();img.onload=()=>{let w=img.width,h=img.height;if(w>maxPx||h>maxPx){if(w>=h){h=Math.round(h*maxPx/w);w=maxPx;}else{w=Math.round(w*maxPx/h);h=maxPx;}}const cv=document.createElement('canvas');cv.width=w;cv.height=h;const ctx=cv.getContext('2d');if(!isPng){ctx.fillStyle='#ffffff';ctx.fillRect(0,0,w,h);}ctx.drawImage(img,0,0,w,h);cb(cv.toDataURL(isPng?'image/png':'image/jpeg',isPng?1:q));};img.src=src;}
@@ -453,7 +456,7 @@ function init(THREE, OrbitControls, TransformControls) {
   const cfg={...DEFAULT_CFG};
   const white=new THREE.MeshStandardMaterial({color:0xf4f4f8,roughness:0.8});
   function makeBoothMat(hex,opacity=1,roughness=0.88){const m=new THREE.MeshStandardMaterial({color:new THREE.Color(hex),roughness,transparent:opacity<1,opacity});m.userData={baseColor:hex,opacity,roughness,hasTexture:false,textureDataUrl:null,pngDataUrl:null};return m;}
-  const bMats={backdrop:makeBoothMat(DEFAULT_COLORS.backdrop),leftPanel:makeBoothMat(DEFAULT_COLORS.leftPanel),rightPanel:makeBoothMat(DEFAULT_COLORS.rightPanel),carpet:makeBoothMat(DEFAULT_COLORS.carpet),fascia:makeBoothMat(DEFAULT_COLORS.fascia)};
+  const bMats={backdrop:makeBoothMat(DEFAULT_COLORS.backdrop),backdropBack:makeBoothMat(DEFAULT_COLORS.backdropBack),leftPanel:makeBoothMat(DEFAULT_COLORS.leftPanel),leftPanelOut:makeBoothMat(DEFAULT_COLORS.leftPanelOut),rightPanel:makeBoothMat(DEFAULT_COLORS.rightPanel),rightPanelOut:makeBoothMat(DEFAULT_COLORS.rightPanelOut),carpet:makeBoothMat(DEFAULT_COLORS.carpet),fascia:makeBoothMat(DEFAULT_COLORS.fascia)};
   const mannMat=new THREE.MeshStandardMaterial({color:0xbcbfd4,roughness:0.65,metalness:0.08});
 
   /* ── static lights ── */
@@ -474,11 +477,11 @@ function init(THREE, OrbitControls, TransformControls) {
   function rebuildBooth(){
     while(boothGroup.children.length){const c=boothGroup.children[0];boothGroup.remove(c);if(c.geometry)c.geometry.dispose();if(c.material&&!Array.isArray(c.material)&&c.material!==white&&!Object.values(bMats).includes(c.material))c.material.dispose();}
     const {backW,backH,leftD,leftH,rightD,rightH,carpetW,carpetD,showLeft,showRight,PT}=cfg;
-    const bp=new THREE.Mesh(new THREE.BoxGeometry(backW,backH,PT),[white,white,white,white,bMats.backdrop,white]);
+    const bp=new THREE.Mesh(new THREE.BoxGeometry(backW,backH,PT),[white,white,white,white,bMats.backdrop,bMats.backdropBack]);
     bp.position.set(0,backH/2,-PT/2); bp.castShadow=bp.receiveShadow=true; boothGroup.add(bp);
-    const lp=new THREE.Mesh(new THREE.BoxGeometry(PT,leftH,leftD),[bMats.leftPanel,white,white,white,white,white]);
+    const lp=new THREE.Mesh(new THREE.BoxGeometry(PT,leftH,leftD),[bMats.leftPanel,bMats.leftPanelOut,white,white,white,white]);
     lp.position.set(-backW/2-PT/2,leftH/2,leftD/2); lp.castShadow=lp.receiveShadow=true; lp.visible=showLeft; boothGroup.add(lp);
-    const rp=new THREE.Mesh(new THREE.BoxGeometry(PT,rightH,rightD),[white,bMats.rightPanel,white,white,white,white]);
+    const rp=new THREE.Mesh(new THREE.BoxGeometry(PT,rightH,rightD),[bMats.rightPanelOut,bMats.rightPanel,white,white,white,white]);
     rp.position.set(backW/2+PT/2,rightH/2,rightD/2); rp.castShadow=rp.receiveShadow=true; rp.visible=showRight; boothGroup.add(rp);
     const carp=new THREE.Mesh(new THREE.BoxGeometry(carpetW,0.012,carpetD),bMats.carpet);
     carp.position.set(0,0.006,carpetD/2); carp.receiveShadow=true; boothGroup.add(carp);
