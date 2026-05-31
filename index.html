@@ -1,0 +1,1301 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>攤位示意圖</title>
+  <style>
+    * { margin:0; padding:0; box-sizing:border-box; }
+    body { font-family:-apple-system,'Helvetica Neue',sans-serif; background:#0c0c1a; overflow:hidden; color:#fff; }
+    #canvas { display:block; }
+    #loading { position:fixed; top:50%; left:50%; transform:translate(-50%,-50%); color:#aaa; font-size:13px; letter-spacing:.05em; z-index:999; text-align:center; max-width:80vw; }
+
+    /* ── Bottom Bar ── */
+    #bar {
+      position:fixed; bottom:16px; right:20px;
+      background:rgba(14,14,28,0.97); backdrop-filter:blur(24px);
+      border:1px solid rgba(255,255,255,0.14); border-radius:16px;
+      padding:0 14px; height:60px;
+      display:flex; align-items:center; gap:2px;
+      max-width:calc(100vw - 40px); overflow-x:auto;
+      z-index:60; white-space:nowrap;
+    }
+    #bar::-webkit-scrollbar { display:none; }
+    .bs { width:1px; height:28px; background:rgba(255,255,255,0.12); margin:0 8px; flex-shrink:0; }
+    .bg { display:flex; align-items:center; gap:4px; flex-shrink:0; }
+
+    .btab {
+      padding:7px 13px; border-radius:8px; border:1px solid transparent;
+      background:transparent; color:#9090b8; font-size:13px; font-weight:500; cursor:pointer;
+      transition:background .15s,color .15s,border-color .15s;
+      display:flex; align-items:center; gap:4px;
+    }
+    .btab:hover { background:rgba(255,255,255,0.08); color:#ccc; }
+    .btab.active { background:rgba(94,110,225,0.35); border-color:rgba(94,110,225,0.55); color:#d8e0ff; }
+    .btab .arr { font-size:9px; opacity:.6; transition:transform .2s; }
+    .btab.active .arr { transform:rotate(180deg); }
+
+    .bbtn {
+      padding:6px 11px; border-radius:7px;
+      background:rgba(255,255,255,0.07); border:1px solid rgba(255,255,255,0.13);
+      color:#a8a8c8; font-size:13px; font-weight:500; cursor:pointer;
+      transition:background .12s,color .12s,border-color .12s;
+      display:flex; align-items:center; gap:4px;
+    }
+    .bbtn:hover { background:rgba(255,255,255,0.15); color:#e0e0f8; }
+    .bbtn.active { background:rgba(94,110,225,0.42); border-color:rgba(94,110,225,0.65); color:#d8e0ff; }
+    .bbtn.danger { background:rgba(180,50,50,0.18); border-color:rgba(210,70,70,0.4); color:#e88888; }
+    .bbtn.danger:hover { background:rgba(210,60,60,0.32); color:#ffbbbb; }
+    .kbd { display:inline-block; background:rgba(255,255,255,0.08); border:1px solid rgba(255,255,255,0.18); border-radius:3px; padding:0 5px; font-size:10px; color:#8888b0; font-family:monospace; line-height:1.7; }
+
+    .bbtog { display:flex; align-items:center; gap:5px; font-size:13px; color:#9090b8; cursor:pointer; user-select:none; }
+    .bbtog input { display:none; }
+    .tsw { width:30px; height:16px; background:rgba(255,255,255,0.14); border-radius:8px; position:relative; flex-shrink:0; transition:background .2s; }
+    .tsw::after { content:''; width:12px; height:12px; background:#707090; border-radius:50%; position:absolute; top:2px; left:2px; transition:transform .2s,background .2s; }
+    .bbtog input:checked ~ .tsw { background:rgba(94,110,225,0.8); }
+    .bbtog input:checked ~ .tsw::after { background:#fff; transform:translateX(14px); }
+
+    .sel-grp { display:flex; align-items:center; gap:7px; min-width:150px; max-width:280px; }
+    #sel-label { font-size:13px; color:#9090b8; overflow:hidden; text-overflow:ellipsis; max-width:140px; }
+    #sel-act-row { display:none; gap:5px; }
+    .abt { padding:5px 10px; border-radius:6px; font-size:12px; font-weight:500; cursor:pointer; border:1px solid; display:flex; align-items:center; gap:3px; }
+    .abt-dup { background:rgba(50,140,80,0.2); border-color:rgba(70,190,100,0.4); color:#80e8a0; }
+    .abt-dup:hover { background:rgba(50,140,80,0.4); }
+    .abt-del { background:rgba(255,70,70,0.15); border-color:rgba(255,80,80,0.35); color:#ff9898; }
+    .abt-del:hover { background:rgba(255,70,70,0.3); }
+    #save-status { font-size:12px; color:#6060a0; transition:color .4s; }
+    #save-status.saved { color:#6abf6a; }
+
+    /* ── Drawer ── */
+    #drawer {
+      position:fixed; bottom:92px; right:20px;
+      transform:translateY(14px);
+      width:460px; max-width:calc(100vw - 40px);
+      max-height:62vh; overflow-y:auto;
+      background:rgba(14,14,28,0.97); backdrop-filter:blur(24px);
+      border:1px solid rgba(255,255,255,0.16); border-radius:16px;
+      padding:18px;
+      z-index:55;
+      opacity:0; visibility:hidden;
+      transition:transform .22s cubic-bezier(.4,0,.2,1),opacity .22s,visibility .22s;
+    }
+    #drawer.open { transform:translateY(0); opacity:1; visibility:visible; }
+    #drawer::-webkit-scrollbar { width:4px; }
+    #drawer::-webkit-scrollbar-thumb { background:rgba(255,255,255,0.2); border-radius:2px; }
+    .dtab { display:none; flex-direction:column; gap:9px; }
+    .dtab.active { display:flex; }
+
+    /* ── Shared UI ── */
+    .sec { font-size:11px; color:#9090b8; text-transform:uppercase; letter-spacing:.09em; }
+    hr.dv { border:none; border-top:1px solid rgba(255,255,255,0.1); }
+    .dim-group { display:flex; flex-direction:column; gap:6px; }
+    .dim-row { display:flex; align-items:center; justify-content:space-between; font-size:13px; }
+    .dim-row label { color:#b0b0cc; min-width:56px; }
+    .iw { display:flex; align-items:center; gap:4px; }
+    input[type=number] { background:rgba(255,255,255,0.09); border:1px solid rgba(255,255,255,0.18); border-radius:6px; color:#c8d4ff; font-size:13px; padding:5px 7px; text-align:right; -moz-appearance:textfield; }
+    input[type=number]::-webkit-inner-spin-button { opacity:.5; }
+    input[type=number]:focus { outline:none; border-color:rgba(94,110,225,0.7); background:rgba(94,110,225,0.08); }
+    .unit { font-size:12px; color:#8080a8; }
+    .tog-grp { display:flex; gap:10px; }
+    .tog { display:flex; align-items:center; gap:6px; font-size:13px; color:#b8b8d8; cursor:pointer; user-select:none; }
+    .tog input { display:none; }
+    .tog-sw { width:30px; height:16px; background:rgba(255,255,255,0.14); border-radius:8px; position:relative; transition:background .2s; flex-shrink:0; }
+    .tog-sw::after { content:''; width:12px; height:12px; background:#707090; border-radius:50%; position:absolute; top:2px; left:2px; transition:transform .2s,background .2s; }
+    .tog input:checked ~ .tog-sw { background:rgba(94,110,225,0.8); }
+    .tog input:checked ~ .tog-sw::after { background:#fff; transform:translateX(14px); }
+
+    /* preset grid */
+    .pgrid { display:grid; grid-template-columns:repeat(3,1fr); gap:6px; }
+    .pbtn { padding:10px 4px 8px; background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.12); border-radius:9px; color:#c0c8e8; font-size:13px; font-weight:500; cursor:pointer; transition:background .12s,border-color .12s,color .12s; display:flex; flex-direction:column; align-items:center; gap:3px; text-align:center; }
+    .pbtn:hover { background:rgba(94,110,225,0.28); border-color:rgba(94,110,225,0.5); color:#d8e0ff; }
+    .pbtn:active { transform:scale(0.95); }
+    .pdim { font-size:11px; color:#6868a0; }
+    .pbtn:hover .pdim { color:#9898c8; }
+
+    /* collapsible */
+    .sec-row { display:flex; align-items:center; justify-content:space-between; cursor:pointer; user-select:none; }
+    .sec-row .arr { font-size:10px; color:#7070a0; transition:transform .2s; }
+    .sec-row.open .arr { transform:rotate(90deg); }
+    .coll { display:flex; flex-direction:column; gap:8px; }
+    .coll.hidden { display:none; }
+    .add-form { display:flex; flex-direction:column; gap:8px; }
+    .add-dims { display:flex; gap:4px; align-items:flex-end; }
+    .add-dim { display:flex; flex-direction:column; align-items:center; gap:2px; flex:1; }
+    .add-dim label { font-size:11px; color:#9898c0; font-weight:600; letter-spacing:.04em; }
+    .add-dim input { width:100%; text-align:center; }
+    .add-unit { font-size:12px; color:#7878a8; padding-bottom:6px; }
+    .add-btn { width:100%; padding:10px; background:rgba(94,110,225,0.35); border:1px solid rgba(94,110,225,0.55); border-radius:8px; color:#d8e0ff; font-size:13px; font-weight:500; cursor:pointer; transition:background .15s; }
+    .add-btn:hover { background:rgba(94,110,225,0.55); }
+    .empty-hint { font-size:13px; color:#7878a8; text-align:center; padding:8px 0; }
+
+    /* object list */
+    .obj-item { display:grid; grid-template-columns:1fr auto auto; gap:4px 8px; align-items:start; background:rgba(255,255,255,0.05); border:1px solid rgba(255,255,255,0.11); border-radius:8px; padding:9px 10px; transition:border-color .15s,background .15s; }
+    .obj-item.selected { border-color:rgba(94,110,225,0.65); background:rgba(94,110,225,0.12); }
+    .obj-label { font-size:13px; color:#e0e0f4; font-weight:500; display:flex; align-items:center; gap:5px; padding-top:1px; }
+    .obj-badge { font-size:10px; padding:1px 6px; border-radius:3px; background:rgba(255,255,255,0.08); color:#8080a8; font-weight:400; }
+    .obj-sub { grid-column:1/-1; font-size:12px; color:#8888aa; display:flex; align-items:center; gap:4px; flex-wrap:wrap; padding-top:4px; }
+    .obj-sub input[type=number] { width:50px; font-size:12px; padding:3px 5px; }
+    .cbtn { padding:4px 10px; border-radius:5px; font-size:11px; cursor:pointer; border:1px solid; font-weight:500; }
+    .cbtn-sel { background:rgba(94,110,225,0.22); border-color:rgba(94,110,225,0.45); color:#b8c4ff; }
+    .cbtn-sel:hover { background:rgba(94,110,225,0.4); }
+    .cbtn-del { background:rgba(255,70,70,0.15); border-color:rgba(255,80,80,0.35); color:#ff9898; }
+    .cbtn-del:hover { background:rgba(255,70,70,0.3); }
+
+    /* material */
+    .mat-sel { width:100%; background:rgba(255,255,255,0.09); border:1px solid rgba(255,255,255,0.18); border-radius:7px; color:#e0e0f4; font-size:13px; padding:8px 10px; cursor:pointer; }
+    .mat-sel:focus { outline:none; border-color:rgba(94,110,225,0.7); }
+    .mat-sel option { background:#1a1a2e; }
+    .mat-ctrl { display:flex; flex-direction:column; gap:9px; }
+    .col-row { display:flex; align-items:center; gap:8px; font-size:13px; color:#b0b0cc; }
+    .col-row label { flex:1; }
+    input[type=color] { width:42px; height:30px; border:1px solid rgba(255,255,255,0.2); border-radius:6px; background:transparent; cursor:pointer; padding:2px; }
+    .col-note { font-size:11px; color:#7878a8; }
+    .up-row { display:flex; gap:5px; }
+    .ubtn,.rbtn { flex:1; padding:9px; border-radius:7px; font-size:13px; cursor:pointer; transition:background .12s; font-weight:500; }
+    .ubtn { background:rgba(94,110,225,0.35); border:1px solid rgba(94,110,225,0.55); color:#d8e0ff; }
+    .ubtn:hover { background:rgba(94,110,225,0.55); }
+    .rbtn { background:rgba(255,255,255,0.07); border:1px solid rgba(255,255,255,0.15); color:#b0b0cc; }
+    .rbtn:hover { background:rgba(255,255,255,0.14); }
+    #matThumb { width:100%; max-height:90px; object-fit:cover; border-radius:7px; border:1px solid rgba(255,255,255,0.15); }
+    /* material presets & sliders */
+    .mprow { display:flex; gap:5px; }
+    .mpbtn { flex:1; padding:6px 4px; border-radius:6px; font-size:12px; font-weight:500; cursor:pointer; background:rgba(255,255,255,0.07); border:1px solid rgba(255,255,255,0.13); color:#9898c0; transition:background .12s,color .12s,border-color .12s; }
+    .mpbtn:hover { background:rgba(255,255,255,0.15); color:#e0e0f8; }
+    .mpbtn.active { background:rgba(94,110,225,0.42); border-color:rgba(94,110,225,0.65); color:#d8e0ff; }
+    .slider-row { display:flex; align-items:center; gap:8px; font-size:13px; color:#b0b0cc; }
+    .slider-row label { min-width:46px; }
+    .mat-slider { flex:1; accent-color:rgba(94,110,225,0.9); cursor:pointer; height:4px; }
+    .slider-val { font-size:12px; color:#8888a8; min-width:38px; text-align:right; font-variant-numeric:tabular-nums; }
+    #face-sel { display:flex; flex-direction:column; gap:5px; }
+    .face-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:5px; }
+    .fbtn { padding:7px 4px; background:rgba(255,255,255,0.07); border:1px solid rgba(255,255,255,0.14); border-radius:7px; color:#b0b0cc; font-size:13px; font-weight:500; cursor:pointer; transition:background .12s,color .12s; }
+    .fbtn:hover { background:rgba(255,255,255,0.15); }
+    .fbtn.active { background:rgba(94,110,225,0.45); border-color:rgba(94,110,225,0.68); color:#d8e0ff; }
+
+    /* lights */
+    #light-list { display:flex; flex-direction:column; gap:7px; }
+    .li { background:rgba(255,255,255,0.05); border:1px solid rgba(255,255,255,0.11); border-radius:8px; padding:10px; display:flex; flex-direction:column; gap:7px; transition:border-color .15s; }
+    .li.selected { border-color:rgba(94,110,225,0.65); background:rgba(94,110,225,0.12); }
+    .li-head { display:flex; align-items:center; gap:6px; }
+    .li-lbl { flex:1; font-size:13px; color:#e0e0f4; font-weight:500; }
+    .lcols { display:flex; gap:4px; }
+    .lcol { padding:4px 10px; border-radius:5px; font-size:12px; font-weight:500; cursor:pointer; border:1px solid rgba(255,255,255,0.15); background:rgba(255,255,255,0.07); color:#9898c0; transition:background .15s,color .15s; }
+    .lcol.active[data-c=warm] { background:rgba(255,185,50,0.3); border-color:rgba(255,185,50,0.55); color:#ffe080; }
+    .lcol.active[data-c=cool] { background:rgba(130,170,255,0.3); border-color:rgba(130,170,255,0.55); color:#b8d4ff; }
+    .li-del { padding:4px 10px; border-radius:5px; font-size:12px; font-weight:500; cursor:pointer; background:rgba(255,70,70,0.15); border:1px solid rgba(255,80,80,0.35); color:#ff9898; }
+    .li-del:hover { background:rgba(255,70,70,0.3); }
+    .li-pos { display:flex; align-items:center; gap:6px; font-size:12px; color:#9898c0; flex-wrap:wrap; }
+    .li-pos input[type=number] { width:56px; font-size:12px; padding:4px 6px; text-align:center; }
+
+    /* modal */
+    .moverlay { position:fixed; inset:0; background:rgba(0,0,0,0.65); backdrop-filter:blur(6px); display:none; align-items:center; justify-content:center; z-index:200; }
+    .moverlay.open { display:flex; }
+    .mbox { background:rgba(14,14,28,0.99); border:1px solid rgba(255,255,255,0.18); border-radius:16px; padding:20px; width:360px; display:flex; flex-direction:column; gap:12px; box-shadow:0 24px 60px rgba(0,0,0,0.7); }
+    .mhead { display:flex; align-items:center; justify-content:space-between; }
+    .mtitle { font-size:13px; font-weight:600; color:#e8ecff; }
+    .mx { background:none; border:none; color:#8888a8; font-size:18px; cursor:pointer; padding:0 4px; line-height:1; }
+    .mx:hover { color:#ccc; }
+    .mta { width:100%; height:110px; background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.18); border-radius:9px; color:#b8c8f0; font-size:11px; font-family:monospace; padding:9px 10px; resize:none; line-height:1.55; word-break:break-all; }
+    .mta:focus { outline:none; border-color:rgba(94,110,225,0.7); }
+    .mnote { font-size:10px; color:#7878a0; line-height:1.6; }
+    .mbtns { display:flex; gap:7px; }
+    .mok { flex:1; padding:9px; border-radius:8px; background:rgba(94,110,225,0.4); border:1px solid rgba(94,110,225,0.6); color:#d8e0ff; font-size:12px; font-weight:500; cursor:pointer; transition:background .15s; }
+    .mok:hover { background:rgba(94,110,225,0.62); }
+    .mcancel { padding:9px 18px; border-radius:8px; background:rgba(255,255,255,0.07); border:1px solid rgba(255,255,255,0.16); color:#a0a0c0; font-size:12px; font-weight:500; cursor:pointer; }
+    .mcancel:hover { background:rgba(255,255,255,0.14); }
+  </style>
+</head>
+<body>
+<canvas id="canvas"></canvas>
+<div id="loading">載入中…</div>
+
+<!-- Drawer -->
+<div id="drawer">
+  <!-- 攤位 -->
+  <div class="dtab" id="tab-booth">
+    <span class="sec">背板</span>
+    <div class="dim-group">
+      <div class="dim-row"><label>寬 W</label><div class="iw"><input type="number" id="backW" value="300" min="100" max="800" step="10"><span class="unit">cm</span></div></div>
+      <div class="dim-row"><label>高 H</label><div class="iw"><input type="number" id="backH" value="300" min="100" max="500" step="10"><span class="unit">cm</span></div></div>
+    </div>
+    <span class="sec">側板</span>
+    <div class="tog-grp">
+      <label class="tog"><input type="checkbox" id="showLeft" checked><span class="tog-sw"></span>左側板</label>
+      <label class="tog"><input type="checkbox" id="showRight" checked><span class="tog-sw"></span>右側板</label>
+    </div>
+    <div class="dim-group">
+      <div class="dim-row"><label>深 D</label><div class="iw"><input type="number" id="panelD" value="300" min="30" max="500" step="10"><span class="unit">cm</span></div></div>
+      <div class="dim-row"><label>高 H</label><div class="iw"><input type="number" id="panelH" value="300" min="100" max="500" step="10"><span class="unit">cm</span></div></div>
+    </div>
+    <span class="sec">地毯</span>
+    <div class="dim-group">
+      <div class="dim-row"><label>寬 W</label><div class="iw"><input type="number" id="carpetW" value="300" min="50" max="800" step="10"><span class="unit">cm</span></div></div>
+      <div class="dim-row"><label>深 D</label><div class="iw"><input type="number" id="carpetD" value="300" min="30" max="500" step="10"><span class="unit">cm</span></div></div>
+    </div>
+  </div>
+
+  <!-- 物件 -->
+  <div class="dtab" id="tab-objects">
+    <span class="sec">道具庫</span>
+    <div class="pgrid">
+      <button class="pbtn" data-ptype="table">展示桌<span class="pdim">120×75×60</span></button>
+      <button class="pbtn" data-ptype="counter">服務桌<span class="pdim">120×90×50</span></button>
+      <button class="pbtn" data-ptype="chair">折疊椅<span class="pdim">45×87cm</span></button>
+      <button class="pbtn" data-ptype="laptop">筆電<span class="pdim">34cm</span></button>
+      <button class="pbtn" data-ptype="shelf">展示架<span class="pdim">80×180cm</span></button>
+      <button class="pbtn" data-ptype="banner">文宣架<span class="pdim">90×200cm</span></button>
+    </div>
+    <div class="sec-row" id="custom-toggle"><span class="sec">自訂物件</span><span class="arr">▶</span></div>
+    <div class="coll hidden" id="custom-section">
+      <span class="sec" style="font-size:9px">立方體 (cm)</span>
+      <div class="add-form">
+        <div class="add-dims">
+          <div class="add-dim"><label>W</label><input type="number" id="newW" value="50" min="5" max="500" step="5"></div>
+          <div class="add-dim"><label>H</label><input type="number" id="newH" value="75" min="5" max="400" step="5"></div>
+          <div class="add-dim"><label>D</label><input type="number" id="newD" value="50" min="5" max="500" step="5"></div>
+          <span class="add-unit">cm</span>
+        </div>
+        <button class="add-btn" id="addCubeBtn">＋ 新增立方體</button>
+      </div>
+      <span class="sec" style="font-size:9px">假人</span>
+      <div class="add-form">
+        <div class="add-dims">
+          <div class="add-dim"><label>身高</label><input type="number" id="newMH" value="160" min="100" max="220" step="5"></div>
+          <span class="add-unit">cm</span>
+        </div>
+        <button class="add-btn" id="addMannBtn">＋ 新增假人</button>
+      </div>
+    </div>
+    <span class="sec" id="obj-list-sec">場景物件</span>
+    <div id="all-objects-list"><p class="empty-hint">尚無物件</p></div>
+  </div>
+
+  <!-- 材質 -->
+  <div class="dtab" id="tab-material">
+    <span class="sec">選擇物件</span>
+    <select class="mat-sel" id="matTarget">
+      <option value="backdrop">背板</option>
+      <option value="leftPanel">左側板</option>
+      <option value="rightPanel">右側板</option>
+      <option value="fascia">橫幅</option>
+      <option value="carpet">地毯</option>
+    </select>
+    <div id="face-sel" style="display:none">
+      <span class="sec">選擇面</span>
+      <div class="face-grid">
+        <button class="fbtn active" data-face="4">前</button>
+        <button class="fbtn" data-face="5">後</button>
+        <button class="fbtn" data-face="1">左</button>
+        <button class="fbtn" data-face="0">右</button>
+        <button class="fbtn" data-face="2">頂</button>
+        <button class="fbtn" data-face="3">底</button>
+      </div>
+    </div>
+    <div class="mat-ctrl">
+      <span class="sec">材質預設</span>
+      <div class="mprow">
+        <button class="mpbtn active" data-preset="normal">一般</button>
+        <button class="mpbtn" data-preset="gloss">亮面</button>
+        <button class="mpbtn" data-preset="acrylic">壓克力</button>
+        <button class="mpbtn" data-preset="glass">玻璃</button>
+      </div>
+      <div class="col-row"><label>顏色</label><input type="color" id="matColor" value="#f4f4f8"></div>
+      <div class="slider-row">
+        <label>透明度</label>
+        <input type="range" id="matOpacity" class="mat-slider" min="0" max="100" value="100">
+        <span class="slider-val" id="matOpacityVal">100%</span>
+      </div>
+      <div class="slider-row">
+        <label>光澤</label>
+        <input type="range" id="matGloss" class="mat-slider" min="0" max="100" value="12">
+        <span class="slider-val" id="matGlossVal">12%</span>
+      </div>
+      <span class="col-note">貼圖支援 PNG 透明背景，透明區域顯示底色</span>
+      <div class="up-row">
+        <button class="ubtn" id="matUpload">⬆ 上傳貼圖</button>
+        <button class="rbtn" id="matReset">↺ 清除貼圖</button>
+      </div>
+      <img id="matThumb" style="display:none" alt="">
+    </div>
+  </div>
+
+  <!-- 燈光 -->
+  <div class="dtab" id="tab-lights">
+    <button class="add-btn" id="addLightBtn">＋ 新增燈具</button>
+    <span style="font-size:10px;color:#8080a8;font-style:italic">點選場景燈泡可拖移位置</span>
+    <div id="light-list"><p class="empty-hint">尚無燈具</p></div>
+  </div>
+</div>
+
+<!-- Bottom Bar -->
+<div id="bar">
+  <div class="bg">
+    <button class="btab" data-tab="booth">攤位 <span class="arr">▲</span></button>
+    <button class="btab" data-tab="objects">物件 <span class="arr">▲</span></button>
+    <button class="btab" data-tab="material">材質 <span class="arr">▲</span></button>
+    <button class="btab" data-tab="lights">燈光 <span class="arr">▲</span></button>
+  </div>
+  <div class="bs"></div>
+  <div class="bg">
+    <button class="bbtn active" data-cam="perspective">透視</button>
+    <button class="bbtn" data-cam="front">正面</button>
+    <button class="bbtn" data-cam="side">側面</button>
+    <button class="bbtn" data-cam="top">俯視</button>
+  </div>
+  <div class="bs"></div>
+  <div class="bg">
+    <button class="bbtn active" id="tcMove">移動 <span class="kbd">G</span></button>
+    <button class="bbtn" id="tcRotate">旋轉 <span class="kbd">R</span></button>
+    <label class="bbtog"><input type="checkbox" id="snapToggle"><span class="tsw"></span>吸附</label>
+  </div>
+  <div class="bs"></div>
+  <div class="bg sel-grp">
+    <span id="sel-label">未選取物件</span>
+    <div id="sel-act-row">
+      <button class="abt abt-dup" id="dupBtn">複製 <span class="kbd">⌘D</span></button>
+      <button class="abt abt-del" id="delSelBtn">✕ 刪除 <span class="kbd">Del</span></button>
+    </div>
+  </div>
+  <div class="bs"></div>
+  <div class="bg">
+    <button class="bbtn" id="undoBtn" title="復原 Ctrl+Z" style="opacity:.35">↩ 復原</button>
+    <button class="bbtn" id="redoBtn" title="重做 Ctrl+Y" style="opacity:.35">↪ 重做</button>
+  </div>
+  <div class="bs"></div>
+  <div class="bg">
+    <span id="save-status">●</span>
+    <button class="bbtn" id="exportShareBtn">↑ 分享</button>
+    <button class="bbtn" id="importShareBtn">↓ 匯入</button>
+    <button class="bbtn danger" id="resetBtn">↺ 重設</button>
+  </div>
+</div>
+
+<!-- Share Modal -->
+<div class="moverlay" id="shareModal">
+  <div class="mbox">
+    <div class="mhead">
+      <span class="mtitle" id="modalTitle">匯出分享碼</span>
+      <button class="mx" id="modalClose">✕</button>
+    </div>
+    <textarea class="mta" id="modalCode" spellcheck="false"></textarea>
+    <p class="mnote" id="modalNote"></p>
+    <div class="mbtns">
+      <button class="mok" id="modalConfirm">複製</button>
+      <button class="mcancel" id="modalCancel">取消</button>
+    </div>
+  </div>
+</div>
+
+<input type="file" id="file-input" accept="image/*" style="display:none">
+
+<script>
+const THREE_URL = 'https://esm.sh/three@0.165.0';
+const OC_URL    = 'https://esm.sh/three@0.165.0/examples/jsm/controls/OrbitControls.js';
+const TC_URL    = 'https://esm.sh/three@0.165.0/examples/jsm/controls/TransformControls.js';
+const STORAGE_KEY = 'booth_state_v5';
+
+const DEFAULT_CFG = {backW:3,backH:3,leftD:3,leftH:3,showLeft:true,rightD:3,rightH:3,showRight:true,carpetW:3,carpetD:3,PT:0.04};
+const DEFAULT_COLORS = {backdrop:'#f0f0f8',leftPanel:'#f0f0f8',rightPanel:'#f0f0f8',carpet:'#e5e3ef',fascia:'#f0f0f8'};
+const WARM=0xffd890, COOL=0xf0f5ff;
+
+function resizeToDataUrl(src,maxPx,q,cb,isPng=false){const img=new Image();img.onload=()=>{let w=img.width,h=img.height;if(w>maxPx||h>maxPx){if(w>=h){h=Math.round(h*maxPx/w);w=maxPx;}else{w=Math.round(w*maxPx/h);h=maxPx;}}const cv=document.createElement('canvas');cv.width=w;cv.height=h;const ctx=cv.getContext('2d');if(!isPng){ctx.fillStyle='#ffffff';ctx.fillRect(0,0,w,h);}ctx.drawImage(img,0,0,w,h);cb(cv.toDataURL(isPng?'image/png':'image/jpeg',isPng?1:q));};img.src=src;}
+function compositeOnColor(pngUrl,baseColor,cb){const img=new Image();img.onload=()=>{const cv=document.createElement('canvas');cv.width=img.width;cv.height=img.height;const ctx=cv.getContext('2d');ctx.fillStyle=baseColor;ctx.fillRect(0,0,cv.width,cv.height);ctx.drawImage(img,0,0);cb(cv.toDataURL('image/png'));};img.src=pngUrl;}
+function loadSaved(){try{const r=localStorage.getItem(STORAGE_KEY);return r?JSON.parse(r):null;}catch{return null;}}
+
+Promise.all([import(THREE_URL),import(OC_URL),import(TC_URL)])
+  .then(([TM,OM,TCM])=>{
+    document.getElementById('loading').style.display='none';
+    try { init(TM,OM.OrbitControls,TCM.TransformControls); }
+    catch(err) {
+      const el=document.getElementById('loading');
+      el.style.display='block'; el.style.color='#ff6060';
+      el.textContent='初始化錯誤: '+err.message;
+      console.error(err);
+    }
+  })
+  .catch(err=>{
+    const el=document.getElementById('loading');
+    el.style.color='#ff6060';
+    el.textContent='Three.js 載入失敗，請確認網路連線。\n('+err.message+')';
+    console.error(err);
+  });
+
+function init(THREE, OrbitControls, TransformControls) {
+
+  /* ── renderer ── */
+  const canvas=document.getElementById('canvas');
+  const renderer=new THREE.WebGLRenderer({canvas,antialias:true});
+  renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+  renderer.setSize(innerWidth,innerHeight);
+  renderer.shadowMap.enabled=true; renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+  renderer.toneMapping=THREE.ACESFilmicToneMapping; renderer.toneMappingExposure=1.1;
+
+  const scene=new THREE.Scene();
+  scene.background=new THREE.Color(0x15151f);
+  scene.fog=new THREE.FogExp2(0x15151f,0.04);
+
+  const camera=new THREE.PerspectiveCamera(42,innerWidth/innerHeight,0.01,60);
+  const orbit=new OrbitControls(camera,canvas);
+  orbit.enableDamping=true; orbit.dampingFactor=0.06; orbit.minDistance=0.5; orbit.maxDistance=22;
+
+  const tc=new TransformControls(camera,renderer.domElement);
+  tc.setMode('translate'); scene.add(tc);
+  tc.addEventListener('dragging-changed',e=>{
+    orbit.enabled=!e.value;
+    if(e.value) pushHistory();
+    else if(selectedMesh) saveState();
+  });
+
+  let snapEnabled=false;
+  document.getElementById('snapToggle').addEventListener('change',e=>{snapEnabled=e.target.checked;});
+
+  /* ── config & materials ── */
+  const cfg={...DEFAULT_CFG};
+  const white=new THREE.MeshStandardMaterial({color:0xf4f4f8,roughness:0.8});
+  function makeBoothMat(hex,opacity=1,roughness=0.88){const m=new THREE.MeshStandardMaterial({color:new THREE.Color(hex),roughness,transparent:opacity<1,opacity});m.userData={baseColor:hex,opacity,roughness,hasTexture:false,textureDataUrl:null,pngDataUrl:null};return m;}
+  const bMats={backdrop:makeBoothMat(DEFAULT_COLORS.backdrop),leftPanel:makeBoothMat(DEFAULT_COLORS.leftPanel),rightPanel:makeBoothMat(DEFAULT_COLORS.rightPanel),carpet:makeBoothMat(DEFAULT_COLORS.carpet),fascia:makeBoothMat(DEFAULT_COLORS.fascia)};
+  const mannMat=new THREE.MeshStandardMaterial({color:0xbcbfd4,roughness:0.65,metalness:0.08});
+
+  /* ── static lights ── */
+  scene.add(new THREE.AmbientLight(0xffffff,0.55));
+  const sun=new THREE.DirectionalLight(0xfff8f0,1.2);
+  sun.position.set(3,6,5); sun.castShadow=true; sun.shadow.mapSize.setScalar(2048); sun.shadow.bias=-0.0003;
+  Object.assign(sun.shadow.camera,{left:-8,right:8,top:8,bottom:-8,far:20}); scene.add(sun);
+  const fill=new THREE.DirectionalLight(0xb0c0ff,0.35);fill.position.set(-4,3,2);scene.add(fill);
+
+  /* ── floor + grid ── */
+  const floorMesh=new THREE.Mesh(new THREE.PlaneGeometry(40,40),new THREE.MeshStandardMaterial({color:0x9a8872,roughness:1.0}));
+  floorMesh.rotation.x=-Math.PI/2; floorMesh.receiveShadow=true; scene.add(floorMesh);
+  const grid=new THREE.GridHelper(30,60,0x2a2a40,0x222235);
+  grid.material.opacity=0.55; grid.material.transparent=true; scene.add(grid);
+
+  /* ── booth ── */
+  const boothGroup=new THREE.Group(); scene.add(boothGroup);
+  function rebuildBooth(){
+    while(boothGroup.children.length){const c=boothGroup.children[0];boothGroup.remove(c);if(c.geometry)c.geometry.dispose();if(c.material&&!Array.isArray(c.material)&&c.material!==white&&!Object.values(bMats).includes(c.material))c.material.dispose();}
+    const {backW,backH,leftD,leftH,rightD,rightH,carpetW,carpetD,showLeft,showRight,PT}=cfg;
+    const bp=new THREE.Mesh(new THREE.BoxGeometry(backW,backH,PT),[white,white,white,white,bMats.backdrop,white]);
+    bp.position.set(0,backH/2,-PT/2); bp.castShadow=bp.receiveShadow=true; boothGroup.add(bp);
+    const lp=new THREE.Mesh(new THREE.BoxGeometry(PT,leftH,leftD),[bMats.leftPanel,white,white,white,white,white]);
+    lp.position.set(-backW/2-PT/2,leftH/2,leftD/2); lp.castShadow=lp.receiveShadow=true; lp.visible=showLeft; boothGroup.add(lp);
+    const rp=new THREE.Mesh(new THREE.BoxGeometry(PT,rightH,rightD),[white,bMats.rightPanel,white,white,white,white]);
+    rp.position.set(backW/2+PT/2,rightH/2,rightD/2); rp.castShadow=rp.receiveShadow=true; rp.visible=showRight; boothGroup.add(rp);
+    const carp=new THREE.Mesh(new THREE.BoxGeometry(carpetW,0.012,carpetD),bMats.carpet);
+    carp.position.set(0,0.006,carpetD/2); carp.receiveShadow=true; boothGroup.add(carp);
+    rebuildFascia();
+  }
+  let fasciaMesh=null;
+  function rebuildFascia(){
+    if(fasciaMesh){scene.remove(fasciaMesh);fasciaMesh.geometry.dispose();fasciaMesh=null;}
+    const {backW,leftH,rightH,leftD,rightD,PT}=cfg;
+    fasciaMesh=new THREE.Mesh(new THREE.BoxGeometry(backW+2*PT,0.3,PT),[white,white,white,white,bMats.fascia,white]);
+    fasciaMesh.castShadow=fasciaMesh.receiveShadow=true; fasciaMesh.userData.isFascia=true;
+    if(cfg.fasciaPos)fasciaMesh.position.fromArray(cfg.fasciaPos);
+    else fasciaMesh.position.set(0,Math.max(leftH,rightH)-0.15,Math.min(leftD,rightD)-PT/2);
+    scene.add(fasciaMesh);
+  }
+
+  /* ── camera presets ── */
+  const CAMS={perspective:{pos:[4.5,3.5,7.0],tgt:[0,1.2,1.0]},front:{pos:[0,1.5,8.0],tgt:[0,1.5,0]},side:{pos:[-7.0,2.0,2.0],tgt:[0,1.5,1.5]},top:{pos:[0,9.0,2.0],tgt:[0,0,1.5]}};
+  function setCam(name){const{pos,tgt}=CAMS[name];camera.position.set(...pos);orbit.target.set(...tgt);orbit.update();document.querySelectorAll('[data-cam]').forEach(b=>b.classList.toggle('active',b.dataset.cam===name));}
+  setCam('perspective');
+
+  /* ── prop mesh helpers ── */
+  function b3(g,w,h,d,x,y,z,mat){const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);m.position.set(x,y,z);m.castShadow=m.receiveShadow=true;g.add(m);return m;}
+  function cy(g,rt,rb,h,x,y,z,mat){const m=new THREE.Mesh(new THREE.CylinderGeometry(rt,rb,h,10),mat);m.position.set(x,y,z);m.castShadow=true;g.add(m);return m;}
+
+  /* ── prop builders ── */
+  function buildTable(w=1.2,d=0.6,h=0.75){
+    const g=new THREE.Group();
+    const top=new THREE.MeshStandardMaterial({color:0x7a5c2e,roughness:0.7});
+    const leg=new THREE.MeshStandardMaterial({color:0x4e3a1a,roughness:0.8});
+    b3(g,w,0.04,d,0,h-0.02,0,top);
+    const lx=w/2-0.04,lz=d/2-0.04;
+    [[-lx,lz],[lx,lz],[-lx,-lz],[lx,-lz]].forEach(([x,z])=>b3(g,0.04,h-0.04,0.04,x,(h-0.04)/2,z,leg));
+    return g;
+  }
+  function buildCounter(w=1.2,d=0.5,h=0.9){
+    const g=new THREE.Group();
+    const body=new THREE.MeshStandardMaterial({color:0xe8e8f2,roughness:0.85});
+    const top=new THREE.MeshStandardMaterial({color:0xccccdc,roughness:0.45,metalness:0.1});
+    b3(g,w,h-0.05,d,0,(h-0.05)/2,0,body);
+    b3(g,w+0.06,0.05,d+0.06,0,h-0.025,0,top);
+    return g;
+  }
+  function buildChair(){
+    const g=new THREE.Group();
+    const fr=new THREE.MeshStandardMaterial({color:0x787890,roughness:0.45,metalness:0.45});
+    const seat=new THREE.MeshStandardMaterial({color:0x5a5a70,roughness:0.75});
+    b3(g,0.45,0.03,0.42,0,0.44,0,seat);
+    const bk=new THREE.Mesh(new THREE.BoxGeometry(0.45,0.42,0.025),seat);
+    bk.position.set(0,0.655,-0.195);bk.rotation.x=-0.08;bk.castShadow=true;g.add(bk);
+    b3(g,0.025,0.44,0.025,-0.21,0.22,0.185,fr);b3(g,0.025,0.44,0.025,0.21,0.22,0.185,fr);
+    b3(g,0.025,0.87,0.025,-0.21,0.435,-0.185,fr);b3(g,0.025,0.87,0.025,0.21,0.435,-0.185,fr);
+    b3(g,0.45,0.015,0.015,0,0.12,0.185,fr);b3(g,0.45,0.015,0.015,0,0.12,-0.185,fr);
+    return g;
+  }
+  function buildLaptop(){
+    const g=new THREE.Group();
+    const body=new THREE.MeshStandardMaterial({color:0x1e1e2e,roughness:0.25,metalness:0.7});
+    const scr=new THREE.MeshStandardMaterial({color:0x06060e,roughness:0.05,metalness:0.9});
+    const glow=new THREE.MeshStandardMaterial({color:0x1830a0,emissive:new THREE.Color(0x0818a0),emissiveIntensity:0.5,roughness:0.1});
+    b3(g,0.34,0.02,0.24,0,0.01,0,body);
+    const sg=new THREE.Group();
+    sg.position.set(0,0.02,-0.12);
+    sg.rotation.x=-Math.PI/2; // 垂直立起
+    b3(sg,0.34,0.22,0.015,0,0.11,0,body);
+    b3(sg,0.30,0.185,0.005,0,0.11,0.008,scr);
+    b3(sg,0.26,0.155,0.004,0,0.11,0.011,glow);
+    g.add(sg);
+    return g;
+  }
+  function buildShelf(w=0.8,h=1.8,tiers=4){
+    const g=new THREE.Group();
+    const fr=new THREE.MeshStandardMaterial({color:0x6a6a7a,roughness:0.4,metalness:0.5});
+    const bd=new THREE.MeshStandardMaterial({color:0xc8b890,roughness:0.75});
+    const d=0.35;
+    b3(g,0.025,h,0.025,-(w/2-0.0125),h/2,0,fr);
+    b3(g,0.025,h,0.025,(w/2-0.0125),h/2,0,fr);
+    for(let i=0;i<=tiers;i++){const y=0.025+(h-0.025)*(i/tiers);b3(g,w,0.022,d,0,y,0,bd);}
+    return g;
+  }
+  function buildBanner(w=0.9,h=2.0){
+    const g=new THREE.Group();
+    const pole=new THREE.MeshStandardMaterial({color:0xa8a8c0,roughness:0.25,metalness:0.75});
+    const fab=new THREE.MeshStandardMaterial({color:0xe8e8f4,roughness:0.92,side:THREE.DoubleSide});
+    b3(g,0.50,0.02,0.15,0,0.01,0.05,pole);
+    cy(g,0.012,0.012,h,0,h/2,0,pole);
+    const tb=new THREE.Mesh(new THREE.CylinderGeometry(0.008,0.008,w,8),pole);
+    tb.rotation.z=Math.PI/2;tb.position.set(0,h-0.01,0);tb.castShadow=true;g.add(tb);
+    b3(g,w,h*0.88,0.004,0,h*0.47,0,fab);
+    return g;
+  }
+
+  /* ── prop defs ── */
+  const PROP_DEFS={
+    table:{label:'展示桌',defaultDims:{w:120,d:60,h:75},dimFields:[{key:'w',label:'寬',unit:'cm',min:40,max:300,step:5},{key:'d',label:'深',unit:'cm',min:30,max:200,step:5},{key:'h',label:'高',unit:'cm',min:40,max:150,step:5}],build:dims=>buildTable(dims.w/100,dims.d/100,dims.h/100)},
+    counter:{label:'服務桌',defaultDims:{w:120,d:50,h:90},dimFields:[{key:'w',label:'寬',unit:'cm',min:50,max:300,step:5},{key:'d',label:'深',unit:'cm',min:30,max:150,step:5},{key:'h',label:'高',unit:'cm',min:60,max:120,step:5}],build:dims=>buildCounter(dims.w/100,dims.d/100,dims.h/100)},
+    chair:{label:'折疊椅',defaultDims:{scale:100},dimFields:[{key:'scale',label:'大小',unit:'%',min:50,max:200,step:5}],build:dims=>{const g=buildChair();g.scale.setScalar(dims.scale/100);return g;}},
+    laptop:{label:'筆電',defaultDims:{scale:100},dimFields:[{key:'scale',label:'大小',unit:'%',min:50,max:200,step:5}],build:dims=>{const g=buildLaptop();g.scale.setScalar(dims.scale/100);return g;}},
+    shelf:{label:'展示架',defaultDims:{w:80,h:180,tiers:4},dimFields:[{key:'w',label:'寬',unit:'cm',min:40,max:200,step:5},{key:'h',label:'高',unit:'cm',min:60,max:250,step:5},{key:'tiers',label:'層數',unit:'層',min:2,max:6,step:1}],build:dims=>buildShelf(dims.w/100,dims.h/100,Math.round(dims.tiers))},
+    banner:{label:'文宣架',defaultDims:{w:90,h:200},dimFields:[{key:'w',label:'寬',unit:'cm',min:40,max:200,step:5},{key:'h',label:'高',unit:'cm',min:80,max:300,step:5}],build:dims=>buildBanner(dims.w/100,dims.h/100)},
+  };
+
+  /* ══ PROPS ══ */
+  let props=[],propIdCnt=0;
+  function _spawnProp(id,type,posArr,rotArr,dims){
+    const def=PROP_DEFS[type]; if(!def) return null;
+    const propDims=dims?{...dims}:{...def.defaultDims};
+    const group=def.build(propDims);
+    group.userData.propId=id; group.userData.propType=type;
+    group.traverse(c=>{if(c.isMesh)c.userData.propId=id;});
+    if(posArr)group.position.fromArray(posArr); else group.position.set(0,0,cfg.carpetD/2);
+    if(rotArr)group.rotation.set(rotArr[0],rotArr[1],rotArr[2]);
+    scene.add(group); props.push({id,type,group,dims:propDims});
+    renderAllObjects(); return group;
+  }
+  function addProp(type){propIdCnt++;return _spawnProp(propIdCnt,type,null,null,null);}
+  function addPropRaw(id,type,pos,rot,dims){return _spawnProp(id,type,pos,rot,dims);}
+  function removeProp(id){
+    const idx=props.findIndex(p=>p.id===id); if(idx===-1) return;
+    const{group}=props[idx]; if(selectedMesh===group)deselect();
+    scene.remove(group); group.traverse(c=>{if(c.isMesh&&c.geometry)c.geometry.dispose();});
+    props.splice(idx,1); renderAllObjects(); saveState();
+  }
+  function resizeProp(id,newDims){
+    const prop=props.find(p=>p.id===id); if(!prop) return;
+    pushHistory();
+    const wasSelected=selectedMesh===prop.group;
+    if(wasSelected)tc.detach();
+    const pos=prop.group.position.clone();
+    const rot=[prop.group.rotation.x,prop.group.rotation.y,prop.group.rotation.z];
+    scene.remove(prop.group);
+    prop.group.traverse(c=>{if(c.isMesh&&c.geometry)c.geometry.dispose();});
+    Object.assign(prop.dims,newDims);
+    const ng=PROP_DEFS[prop.type].build(prop.dims);
+    ng.userData.propId=id; ng.userData.propType=prop.type;
+    ng.traverse(c=>{if(c.isMesh)c.userData.propId=id;});
+    ng.position.copy(pos); ng.rotation.set(...rot);
+    scene.add(ng); prop.group=ng;
+    if(wasSelected){selectedMesh=ng;tc.attach(ng);}
+    renderAllObjects(); saveState();
+  }
+
+  /* ══ MANNEQUINS ══ */
+  let mannequins=[],mannIdCnt=0;
+  function buildMannInner(hcm){
+    const g=new THREE.Group(),hx=0.07;
+    function cyl(rt,rb,h,x,y,z){const m=new THREE.Mesh(new THREE.CylinderGeometry(rt,rb,h,10),mannMat);m.position.set(x,y,z);m.castShadow=true;g.add(m);}
+    function sph(r,x,y,z){const m=new THREE.Mesh(new THREE.SphereGeometry(r,12,10),mannMat);m.position.set(x,y,z);m.castShadow=true;g.add(m);}
+    function box(w,h,d,x,y,z){const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mannMat);m.position.set(x,y,z);m.castShadow=true;g.add(m);}
+    box(0.12,0.02,0.07,-hx,0.01,0.015);box(0.12,0.02,0.07,hx,0.01,0.015);
+    cyl(0.033,0.025,0.21,-hx,0.125,0);cyl(0.033,0.025,0.21,hx,0.125,0);
+    sph(0.038,-hx,0.235,0);sph(0.038,hx,0.235,0);
+    cyl(0.052,0.038,0.21,-hx,0.34,0);cyl(0.052,0.038,0.21,hx,0.34,0);
+    box(0.21,0.095,0.11,0,0.495,0);box(0.15,0.075,0.10,0,0.585,0);box(0.20,0.12,0.11,0,0.70,0);
+    box(0.27,0.03,0.11,0,0.785,0);
+    const ay=0.755,ax=0.135;
+    cyl(0.026,0.021,0.16,-ax,ay-0.08,0);cyl(0.026,0.021,0.16,ax,ay-0.08,0);
+    sph(0.024,-ax,ay-0.16,0);sph(0.024,ax,ay-0.16,0);
+    cyl(0.021,0.016,0.15,-ax,ay-0.235,0);cyl(0.021,0.016,0.15,ax,ay-0.235,0);
+    cyl(0.025,0.030,0.05,0,0.825,0);sph(0.075,0,0.925,0);
+    g.updateWorldMatrix(false,true);
+    const b3=new THREE.Box3().setFromObject(g),rawH=b3.max.y-b3.min.y;
+    const s=(hcm/100)/rawH;g.scale.setScalar(s);g.position.y=-b3.min.y*s;
+    return g;
+  }
+  function _spawnMann(id,hcm,posArr,rotArr){
+    const wrapper=new THREE.Group(); wrapper.userData.mannequinId=id;
+    const inner=buildMannInner(hcm);
+    inner.traverse(c=>{if(c.isMesh)c.userData.mannequinId=id;});
+    wrapper.add(inner);
+    if(posArr)wrapper.position.fromArray(posArr); else wrapper.position.set(0,0,cfg.carpetD/2);
+    if(rotArr)wrapper.rotation.set(rotArr[0],rotArr[1],rotArr[2]);
+    scene.add(wrapper); mannequins.push({id,heightCm:hcm,wrapper,inner}); return wrapper;
+  }
+  function addMannequin(h,pos,rot){mannIdCnt++;return _spawnMann(mannIdCnt,h,pos,rot);}
+  function addMannequinRaw(id,h,pos,rot){return _spawnMann(id,h,pos,rot);}
+  function removeMannequin(id){
+    const idx=mannequins.findIndex(m=>m.id===id); if(idx===-1) return;
+    const{wrapper,inner}=mannequins[idx]; if(selectedMesh===wrapper)deselect();
+    scene.remove(wrapper); inner.traverse(c=>{if(c.isMesh&&c.geometry)c.geometry.dispose();});
+    mannequins.splice(idx,1); renderAllObjects(); saveState();
+  }
+  function resizeMannequin(id,newH){
+    const mann=mannequins.find(m=>m.id===id); if(!mann) return;
+    pushHistory();
+    if(selectedMesh===mann.wrapper)tc.detach();
+    mann.wrapper.remove(mann.inner);
+    mann.inner.traverse(c=>{if(c.isMesh&&c.geometry)c.geometry.dispose();});
+    const inner=buildMannInner(newH);
+    inner.traverse(c=>{if(c.isMesh)c.userData.mannequinId=id;});
+    mann.wrapper.add(inner); mann.inner=inner; mann.heightCm=newH;
+    if(selectedMesh===mann.wrapper)tc.attach(mann.wrapper);
+    renderAllObjects(); saveState();
+  }
+
+  /* ══ CUBES ══ */
+  let cubes=[],cubeIdCnt=0,cubeActiveFace=4;
+  function makeFaceMat(hex='#c8cce8',opacity=1,roughness=0.75){const m=new THREE.MeshStandardMaterial({color:new THREE.Color(hex),roughness,transparent:opacity<1,opacity});m.userData={baseColor:hex,opacity,roughness,hasTexture:false,textureDataUrl:null,pngDataUrl:null};return m;}
+  function makeCubeMats(h){const d='#c8cce8';if(!h)return Array(6).fill(null).map(()=>makeFaceMat(d));if(!Array.isArray(h))return Array(6).fill(null).map(()=>makeFaceMat(h||d));return Array(6).fill(null).map((_,i)=>makeFaceMat(h[i]||d));}
+  function _spawnCube(id,wCm,hCm,dCm,posArr,rotArr,mats){
+    if(!mats)mats=makeCubeMats();
+    const mesh=new THREE.Mesh(new THREE.BoxGeometry(wCm/100,hCm/100,dCm/100),mats);
+    mesh.userData.cubeId=id;
+    if(posArr)mesh.position.fromArray(posArr); else mesh.position.set(0,hCm/200,cfg.carpetD/2);
+    if(rotArr)mesh.rotation.set(rotArr[0],rotArr[1],rotArr[2]);
+    mesh.castShadow=mesh.receiveShadow=true; scene.add(mesh);
+    cubes.push({id,wCm,hCm,dCm,mesh,mats});
+    const opt=document.createElement('option');opt.value='cube_'+id;opt.textContent=`立方體 ${id}`;
+    document.getElementById('matTarget').appendChild(opt);
+    renderAllObjects(); return mesh;
+  }
+  function addCube(w,h,d,pos,rot,mats){cubeIdCnt++;return _spawnCube(cubeIdCnt,w,h,d,pos,rot,mats);}
+  function addCubeRaw(id,w,h,d,pos,rot,mats){return _spawnCube(id,w,h,d,pos,rot,mats);}
+  function removeCube(id){
+    const idx=cubes.findIndex(c=>c.id===id); if(idx===-1) return;
+    const{mesh,mats}=cubes[idx]; if(selectedMesh===mesh)deselect();
+    scene.remove(mesh); mesh.geometry.dispose();
+    mats.forEach(m=>{if(m.map)m.map.dispose();m.dispose();});
+    cubes.splice(idx,1); document.querySelector(`#matTarget option[value="cube_${id}"]`)?.remove();
+    renderAllObjects(); saveState();
+  }
+
+  /* ══ LIGHTS ══ */
+  let userLights=[],lightIdCnt=0;
+  function _spawnLight(id,x,y,z,color){
+    const cv=color==='warm'?WARM:COOL;
+    const spot=new THREE.SpotLight(cv,75,y+4,Math.PI/9,0.5,2);
+    spot.position.set(x,y,z);
+    const target=new THREE.Object3D(); target.position.set(x,0,z+0.3);
+    scene.add(target); spot.target=target; scene.add(spot);
+    const bulbMat=new THREE.MeshStandardMaterial({emissive:new THREE.Color(cv),emissiveIntensity:4,color:0x111111});
+    const bulb=new THREE.Mesh(new THREE.SphereGeometry(0.03,12,10),bulbMat);
+    bulb.position.set(x,y,z); bulb.userData.lightId=id; scene.add(bulb);
+    userLights.push({id,x,y,z,color,spot,target,bulb});
+    renderLightList(); return id;
+  }
+  function addUserLight(x,y,z,color){lightIdCnt++;return _spawnLight(lightIdCnt,x,y,z,color);}
+  function addUserLightRaw(id,x,y,z,color){return _spawnLight(id,x,y,z,color);}
+  function removeUserLight(id){
+    const idx=userLights.findIndex(l=>l.id===id); if(idx===-1) return;
+    const l=userLights[idx]; if(selectedMesh===l.bulb)deselect();
+    scene.remove(l.spot);scene.remove(l.target);scene.remove(l.bulb);l.bulb.material.dispose();
+    userLights.splice(idx,1); renderLightList(); saveState();
+  }
+  function setLightColor(id,color){const l=userLights.find(l=>l.id===id);if(!l)return;l.color=color;const cv=color==='warm'?WARM:COOL;l.spot.color.setHex(cv);l.bulb.material.emissive.setHex(cv);renderLightList();saveState();}
+  function setLightXZ(id,x,z){const l=userLights.find(l=>l.id===id);if(!l)return;if(x!==null)l.x=x;if(z!==null)l.z=z;l.spot.position.set(l.x,l.y,l.z);l.bulb.position.set(l.x,l.y,l.z);l.target.position.set(l.x,0,l.z+0.3);l.target.updateMatrixWorld();l.spot.distance=l.y+4;saveState();}
+  function renderLightList(){
+    const list=document.getElementById('light-list'); list.innerHTML='';
+    if(!userLights.length){list.innerHTML='<p class="empty-hint">尚無燈具</p>';return;}
+    userLights.forEach(l=>{
+      const el=document.createElement('div');
+      el.className='li'+(selectedMesh===l.bulb?' selected':'');
+      el.innerHTML=`<div class="li-head"><span class="li-lbl">燈 ${l.id}</span><div class="lcols"><button class="lcol${l.color==='warm'?' active':''}" data-id="${l.id}" data-c="warm">黃光</button><button class="lcol${l.color==='cool'?' active':''}" data-id="${l.id}" data-c="cool">白光</button></div><button class="li-del" data-id="${l.id}">✕</button></div><div class="li-pos">X <input type="number" class="lx" data-id="${l.id}" value="${Math.round(l.x*100)}" step="10"> cm &nbsp; Z <input type="number" class="lz" data-id="${l.id}" value="${Math.round(l.z*100)}" step="10"> cm</div>`;
+      list.appendChild(el);
+    });
+    list.querySelectorAll('.lcol').forEach(b=>b.addEventListener('click',()=>setLightColor(parseInt(b.dataset.id),b.dataset.c)));
+    list.querySelectorAll('.li-del').forEach(b=>b.addEventListener('click',()=>removeUserLight(parseInt(b.dataset.id))));
+    list.querySelectorAll('.lx').forEach(inp=>inp.addEventListener('input',()=>{const v=parseFloat(inp.value);if(!isNaN(v))setLightXZ(parseInt(inp.dataset.id),v/100,null);}));
+    list.querySelectorAll('.lz').forEach(inp=>inp.addEventListener('input',()=>{const v=parseFloat(inp.value);if(!isNaN(v))setLightXZ(parseInt(inp.dataset.id),null,v/100);}));
+  }
+  function addDefaultLights(){const s=cfg.backW/3,y=cfg.backH+0.3;addUserLight(-s,y,0,'warm');addUserLight(0,y,0,'warm');addUserLight(s,y,0,'warm');}
+
+  /* ══ UNIFIED OBJECT LIST ══ */
+  function renderAllObjects(){
+    const list=document.getElementById('all-objects-list');
+    const sec=document.getElementById('obj-list-sec');
+    list.innerHTML='';
+    const total=1+props.length+cubes.length+mannequins.length;
+    sec.textContent=`場景物件 (${total})`;
+
+    function mkBase(label,badge,mesh,onSel,onDel){
+      const el=document.createElement('div');
+      el.className='obj-item'+(selectedMesh===mesh?' selected':'');
+      const db=onDel?`<button class="cbtn cbtn-del item-del">✕</button>`:`<button class="cbtn item-rst" style="font-size:9px;padding:2px 6px;border-color:rgba(255,255,255,0.2);background:rgba(255,255,255,0.06);color:#8888b8">重置</button>`;
+      el.innerHTML=`<span class="obj-label">${label}<span class="obj-badge">${badge}</span></span><button class="cbtn cbtn-sel item-sel">選取</button>${db}`;
+      el.querySelector('.item-sel').addEventListener('click',onSel);
+      if(onDel)el.querySelector('.item-del').addEventListener('click',onDel);
+      else el.querySelector('.item-rst').addEventListener('click',()=>{cfg.fasciaPos=null;if(selectedMesh===fasciaMesh)deselect();rebuildFascia();saveState();});
+      return el;
+    }
+
+    // Fascia
+    list.appendChild(mkBase('橫幅','固定',fasciaMesh,()=>{if(fasciaMesh)selectObj(fasciaMesh);},null));
+
+    // Props with dimension inputs
+    props.forEach(p=>{
+      const def=PROP_DEFS[p.type];
+      const el=mkBase(`${def.label} ${p.id}`,'道具',p.group,()=>selectObj(p.group),()=>removeProp(p.id));
+      const sub=document.createElement('div'); sub.className='obj-sub';
+      def.dimFields.forEach(f=>{
+        const lbl=document.createElement('span');lbl.textContent=f.label;sub.appendChild(lbl);
+        const inp=document.createElement('input');inp.type='number';inp.value=p.dims[f.key];inp.min=f.min;inp.max=f.max;inp.step=f.step;
+        inp.style.cssText='width:44px;font-size:10px;padding:2px 4px';
+        inp.addEventListener('change',()=>{const v=parseFloat(inp.value);if(!isNaN(v)&&v>=f.min&&v<=f.max)resizeProp(p.id,{[f.key]:f.step===1?Math.round(v):v});});
+        sub.appendChild(inp);
+        const u=document.createElement('span');u.textContent=f.unit;u.style.color='#6868a0';sub.appendChild(u);
+      });
+      el.appendChild(sub); list.appendChild(el);
+    });
+
+    // Cubes
+    cubes.forEach(c=>{
+      const el=mkBase(`立方體 ${c.id}`,'自訂',c.mesh,()=>selectObj(c.mesh),()=>removeCube(c.id));
+      const sub=document.createElement('div');sub.className='obj-sub';sub.textContent=`${c.wCm} × ${c.hCm} × ${c.dCm} cm`;
+      el.appendChild(sub);list.appendChild(el);
+    });
+
+    // Mannequins
+    mannequins.forEach(m=>{
+      const el=mkBase(`假人 ${m.id}`,'假人',m.wrapper,()=>selectObj(m.wrapper),()=>removeMannequin(m.id));
+      const sub=document.createElement('div');sub.className='obj-sub';
+      sub.innerHTML=`身高 <input type="number" class="mh" value="${m.heightCm}" min="100" max="220" step="5" style="width:44px;font-size:10px;padding:2px 4px"> cm`;
+      sub.querySelector('.mh').addEventListener('change',e=>{const v=parseInt(e.target.value);if(v>=100&&v<=220)resizeMannequin(m.id,v);});
+      el.appendChild(sub);list.appendChild(el);
+    });
+
+    if(total===1)list.appendChild(Object.assign(document.createElement('p'),{className:'empty-hint',textContent:'新增道具或物件後會顯示在此'}));
+  }
+
+  /* ══ SELECTION ══ */
+  let selectedMesh=null;
+  function updateSelActions(){
+    const row=document.getElementById('sel-act-row');
+    const dup=document.getElementById('dupBtn');
+    const del=document.getElementById('delSelBtn');
+    if(!selectedMesh){row.style.display='none';return;}
+    row.style.display='flex';
+    const isLight=userLights.some(l=>l.bulb===selectedMesh);
+    const isFascia=selectedMesh===fasciaMesh;
+    dup.style.display=(isLight||isFascia)?'none':'';
+    del.style.display=isFascia?'none':'';
+    if(!isFascia)del.textContent=isLight?'✕ 移除':'✕ 刪除';
+  }
+  function selectObj(obj){
+    selectedMesh=obj; tc.attach(obj);
+    const cube=cubes.find(c=>c.mesh===obj);
+    const mann=mannequins.find(m=>m.wrapper===obj);
+    const light=userLights.find(l=>l.bulb===obj);
+    const prop=props.find(p=>p.group===obj);
+    const isFascia=obj===fasciaMesh;
+    document.getElementById('sel-label').textContent=
+      cube?`立方體 ${cube.id}`:mann?`假人 ${mann.id}`:light?`燈 ${light.id}`:
+      prop?`${PROP_DEFS[prop.type].label} ${prop.id}`:isFascia?'橫幅':'';
+    if(cube){document.getElementById('matTarget').value='cube_'+cube.id;syncMatUI();}
+    if(isFascia){openDrawerTab('material');document.getElementById('matTarget').value='fascia';syncMatUI();}
+    if(light)openDrawerTab('lights');
+    updateSelActions(); renderAllObjects(); renderLightList();
+  }
+  function deselect(){
+    selectedMesh=null; tc.detach();
+    document.getElementById('sel-label').textContent='未選取物件';
+    updateSelActions(); renderAllObjects(); renderLightList();
+  }
+
+  function duplicateSelected(){
+    if(!selectedMesh)return;
+    pushHistory();
+    const cube=cubes.find(c=>c.mesh===selectedMesh);
+    if(cube){const nm=cube.mats.map(m=>makeFaceMat(m.userData.baseColor));const mesh=addCube(cube.wCm,cube.hCm,cube.dCm,null,null,nm);mesh.position.copy(selectedMesh.position);mesh.position.x+=cube.wCm/100+0.1;mesh.rotation.copy(selectedMesh.rotation);selectObj(mesh);saveState();return;}
+    const mann=mannequins.find(m=>m.wrapper===selectedMesh);
+    if(mann){const w=addMannequin(mann.heightCm);w.position.copy(selectedMesh.position);w.position.x+=0.35;w.rotation.copy(selectedMesh.rotation);selectObj(w);saveState();return;}
+    const prop=props.find(p=>p.group===selectedMesh);
+    if(prop){const g=addProp(prop.type);g.position.copy(selectedMesh.position);g.position.x+=0.5;g.rotation.copy(selectedMesh.rotation);selectObj(g);saveState();}
+  }
+  function deleteSelected(){
+    if(!selectedMesh)return;
+    pushHistory();
+    const cube=cubes.find(c=>c.mesh===selectedMesh);if(cube){removeCube(cube.id);return;}
+    const mann=mannequins.find(m=>m.wrapper===selectedMesh);if(mann){removeMannequin(mann.id);return;}
+    const prop=props.find(p=>p.group===selectedMesh);if(prop){removeProp(prop.id);return;}
+    const light=userLights.find(l=>l.bulb===selectedMesh);if(light)removeUserLight(light.id);
+  }
+
+  /* objectChange */
+  tc.addEventListener('objectChange',()=>{
+    if(!selectedMesh)return;
+    if(snapEnabled&&tc.mode==='translate'){const s=0.05;selectedMesh.position.x=Math.round(selectedMesh.position.x/s)*s;selectedMesh.position.z=Math.round(selectedMesh.position.z/s)*s;}
+    const lo=userLights.find(l=>l.bulb===selectedMesh);
+    if(lo){const p=selectedMesh.position;if(p.y<0.4)p.y=0.4;lo.x=p.x;lo.y=p.y;lo.z=p.z;lo.spot.position.copy(p);lo.target.position.set(p.x,0,p.z+0.3);lo.target.updateMatrixWorld();lo.spot.distance=p.y+4;const xi=document.querySelector(`.lx[data-id="${lo.id}"]`);const zi=document.querySelector(`.lz[data-id="${lo.id}"]`);if(xi)xi.value=Math.round(p.x*100);if(zi)zi.value=Math.round(p.z*100);return;}
+    if(selectedMesh===fasciaMesh){cfg.fasciaPos=selectedMesh.position.toArray();return;}
+    const cube=cubes.find(c=>c.mesh===selectedMesh);if(cube){const my=cube.hCm/200;if(selectedMesh.position.y<my)selectedMesh.position.y=my;return;}
+    if(selectedMesh.position.y<0)selectedMesh.position.y=0;
+  });
+
+  /* raycasting */
+  const raycaster=new THREE.Raycaster();
+  const mouse2=new THREE.Vector2();
+  let ptrDown=null;
+  canvas.addEventListener('pointerdown',e=>{ptrDown={x:e.clientX,y:e.clientY};});
+  canvas.addEventListener('pointerup',e=>{
+    if(!ptrDown||tc.dragging)return;
+    const dx=e.clientX-ptrDown.x,dy=e.clientY-ptrDown.y;
+    if(dx*dx+dy*dy>36)return;
+    const rect=canvas.getBoundingClientRect();
+    mouse2.x=((e.clientX-rect.left)/rect.width)*2-1;
+    mouse2.y=-((e.clientY-rect.top)/rect.height)*2+1;
+    raycaster.setFromCamera(mouse2,camera);
+    const targets=[...cubes.map(c=>c.mesh),...mannequins.map(m=>m.wrapper),...props.map(p=>p.group),...userLights.map(l=>l.bulb),fasciaMesh].filter(Boolean);
+    const hits=raycaster.intersectObjects(targets,true);
+    if(hits.length){
+      const h=hits[0].object;
+      if(h.userData.cubeId){const c=cubes.find(c=>c.id===h.userData.cubeId);if(c){selectObj(c.mesh);return;}}
+      if(h.userData.mannequinId){const m=mannequins.find(m=>m.id===h.userData.mannequinId);if(m){selectObj(m.wrapper);return;}}
+      if(h.userData.propId){const p=props.find(p=>p.id===h.userData.propId);if(p){selectObj(p.group);return;}}
+      if(h.userData.lightId){const l=userLights.find(l=>l.id===h.userData.lightId);if(l){selectObj(l.bulb);return;}}
+      if(h.userData.isFascia||h===fasciaMesh){selectObj(fasciaMesh);return;}
+    }
+    deselect();
+  });
+
+  /* ══ MATERIAL UI ══ */
+  function getActiveMat(){const val=document.getElementById('matTarget').value;if(val.startsWith('cube_')){const c=cubes.find(c=>c.id===parseInt(val.split('_')[1]));return c?c.mats[cubeActiveFace]:null;}return bMats[val]||null;}
+  const MAT_PRESETS={normal:{opacity:1,roughness:0.88},gloss:{opacity:1,roughness:0.05},acrylic:{opacity:0.35,roughness:0.05},glass:{opacity:0.12,roughness:0.02}};
+  function syncMatUI(){
+    const val=document.getElementById('matTarget').value;
+    const isCube=val.startsWith('cube_');
+    const fs=document.getElementById('face-sel');
+    fs.style.display=isCube?'flex':'none';
+    if(isCube)document.querySelectorAll('.fbtn').forEach(b=>b.classList.toggle('active',parseInt(b.dataset.face)===cubeActiveFace));
+    const mat=getActiveMat();if(!mat)return;
+    document.getElementById('matColor').value=mat.userData.baseColor||'#c8cce8';
+    const op=Math.round((mat.userData.opacity??1)*100);
+    document.getElementById('matOpacity').value=op;
+    document.getElementById('matOpacityVal').textContent=op+'%';
+    const gl=Math.round((1-(mat.userData.roughness??0.88))*100);
+    document.getElementById('matGloss').value=gl;
+    document.getElementById('matGlossVal').textContent=gl+'%';
+    const t=document.getElementById('matThumb');
+    if(mat.userData.hasTexture&&mat.userData.textureDataUrl){t.src=mat.userData.textureDataUrl;t.style.display='block';}else t.style.display='none';
+  }
+  function applyMatTexture(mat,dataUrl){new THREE.TextureLoader().load(dataUrl,tex=>{tex.colorSpace=THREE.SRGBColorSpace;if(mat.map)mat.map.dispose();mat.map=tex;mat.needsUpdate=true;});}
+
+  document.getElementById('matTarget').addEventListener('change',syncMatUI);
+
+  document.getElementById('matColor').addEventListener('input',e=>{
+    const mat=getActiveMat();if(!mat)return;
+    const color=e.target.value;
+    mat.color.setStyle(color);mat.userData.baseColor=color;mat.needsUpdate=true;
+    if(mat.userData.pngDataUrl){
+      compositeOnColor(mat.userData.pngDataUrl,color,comp=>{
+        mat.userData.textureDataUrl=comp;applyMatTexture(mat,comp);
+        const t=document.getElementById('matThumb');t.src=comp;t.style.display='block';
+      });
+    }
+    saveState();
+  });
+
+  document.getElementById('matOpacity').addEventListener('input',e=>{
+    const mat=getActiveMat();if(!mat)return;
+    const op=parseInt(e.target.value)/100;
+    mat.opacity=op;mat.transparent=op<1;mat.userData.opacity=op;mat.needsUpdate=true;
+    document.getElementById('matOpacityVal').textContent=e.target.value+'%';
+    saveState();
+  });
+
+  document.getElementById('matGloss').addEventListener('input',e=>{
+    const mat=getActiveMat();if(!mat)return;
+    const roughness=1-parseInt(e.target.value)/100;
+    mat.roughness=roughness;mat.userData.roughness=roughness;mat.needsUpdate=true;
+    document.getElementById('matGlossVal').textContent=e.target.value+'%';
+    saveState();
+  });
+
+  document.querySelectorAll('.mpbtn').forEach(btn=>btn.addEventListener('click',()=>{
+    const mat=getActiveMat();if(!mat)return;
+    const p=MAT_PRESETS[btn.dataset.preset];
+    mat.opacity=p.opacity;mat.transparent=p.opacity<1;
+    mat.roughness=p.roughness;mat.userData.opacity=p.opacity;mat.userData.roughness=p.roughness;
+    mat.needsUpdate=true;
+    document.querySelectorAll('.mpbtn').forEach(b=>b.classList.toggle('active',b===btn));
+    syncMatUI();saveState();
+  }));
+
+  const fileInput=document.getElementById('file-input');
+  let pendingKey=null,pendingFace=0;
+  document.getElementById('matUpload').addEventListener('click',()=>{pendingKey=document.getElementById('matTarget').value;pendingFace=cubeActiveFace;fileInput.click();});
+  document.getElementById('matReset').addEventListener('click',()=>{
+    const mat=getActiveMat();if(!mat)return;
+    if(mat.map){mat.map.dispose();mat.map=null;}
+    mat.userData.hasTexture=false;mat.userData.textureDataUrl=null;mat.userData.pngDataUrl=null;
+    mat.needsUpdate=true;
+    const t=document.getElementById('matThumb');t.src='';t.style.display='none';saveState();
+  });
+  fileInput.addEventListener('change',e=>{
+    const file=e.target.files[0];if(!file||!pendingKey)return;
+    const key=pendingKey,face=pendingFace,isPng=file.type==='image/png';
+    pendingKey=null;fileInput.value='';
+    const reader=new FileReader();
+    reader.onload=ev=>resizeToDataUrl(ev.target.result,1024,0.85,rawUrl=>{
+      let mat;
+      if(key.startsWith('cube_')){const c=cubes.find(c=>c.id===parseInt(key.split('_')[1]));mat=c?c.mats[face]:null;}
+      else mat=bMats[key];
+      if(!mat)return;
+      if(isPng){
+        mat.userData.pngDataUrl=rawUrl;
+        compositeOnColor(rawUrl,mat.userData.baseColor||'#ffffff',comp=>{
+          mat.userData.textureDataUrl=comp;mat.userData.hasTexture=true;
+          applyMatTexture(mat,comp);
+          const t=document.getElementById('matThumb');t.src=comp;t.style.display='block';
+          saveState();
+        });
+      }else{
+        mat.userData.pngDataUrl=null;mat.userData.textureDataUrl=rawUrl;mat.userData.hasTexture=true;
+        applyMatTexture(mat,rawUrl);
+        const t=document.getElementById('matThumb');t.src=rawUrl;t.style.display='block';
+        saveState();
+      }
+    },isPng);
+    reader.readAsDataURL(file);
+  });
+
+  /* ══ SHARE ══ */
+  function buildShareState(){
+    const s={version:4,cfg:{...cfg},mats:{},cubes:[],cubeIdCnt,mannequins:[],mannIdCnt,userLights:[],lightIdCnt,props:[],propIdCnt};
+    for(const [k,m] of Object.entries(bMats))s.mats[k]={color:m.userData.baseColor,opacity:m.userData.opacity??1,roughness:m.userData.roughness??0.88,textureDataUrl:null,pngDataUrl:null};
+    for(const c of cubes)s.cubes.push({id:c.id,wCm:c.wCm,hCm:c.hCm,dCm:c.dCm,pos:c.mesh.position.toArray(),rot:[c.mesh.rotation.x,c.mesh.rotation.y,c.mesh.rotation.z],mats:c.mats.map(m=>({color:m.userData.baseColor,textureDataUrl:null}))});
+    for(const m of mannequins)s.mannequins.push({id:m.id,heightCm:m.heightCm,pos:m.wrapper.position.toArray(),rot:[m.wrapper.rotation.x,m.wrapper.rotation.y,m.wrapper.rotation.z]});
+    for(const l of userLights)s.userLights.push({id:l.id,x:l.x,y:l.y,z:l.z,color:l.color});
+    for(const p of props)s.props.push({id:p.id,type:p.type,dims:{...p.dims},pos:p.group.position.toArray(),rot:[p.group.rotation.x,p.group.rotation.y,p.group.rotation.z]});
+    return s;
+  }
+  const encShare=s=>btoa(unescape(encodeURIComponent(JSON.stringify(s))));
+  const decShare=c=>JSON.parse(decodeURIComponent(escape(atob(c.trim()))));
+
+  function silentReset(){
+    if(selectedMesh){tc.detach();selectedMesh=null;}
+    [...cubes].forEach(c=>{scene.remove(c.mesh);c.mesh.geometry.dispose();c.mats.forEach(m=>{if(m.map)m.map.dispose();m.dispose();});});
+    cubes=[];cubeIdCnt=0;
+    document.querySelectorAll('#matTarget option[value^="cube_"]').forEach(o=>o.remove());
+    [...mannequins].forEach(m=>{scene.remove(m.wrapper);m.inner.traverse(c=>{if(c.isMesh&&c.geometry)c.geometry.dispose();});});
+    mannequins=[];mannIdCnt=0;
+    [...props].forEach(p=>{scene.remove(p.group);p.group.traverse(c=>{if(c.isMesh&&c.geometry)c.geometry.dispose();});});
+    props=[];propIdCnt=0;
+    [...userLights].forEach(l=>{scene.remove(l.spot);scene.remove(l.target);scene.remove(l.bulb);l.bulb.material.dispose();});
+    userLights=[];lightIdCnt=0;
+    for(const [k,m] of Object.entries(bMats)){if(m.map){m.map.dispose();m.map=null;}m.color.setStyle(DEFAULT_COLORS[k]);m.userData.baseColor=DEFAULT_COLORS[k];m.userData.hasTexture=false;m.userData.textureDataUrl=null;m.needsUpdate=true;}
+    cfg.fasciaPos=null; document.getElementById('sel-label').textContent='未選取物件'; updateSelActions();
+  }
+
+  let modalMode='export';
+  function openExportModal(){
+    modalMode='export';
+    document.getElementById('modalTitle').textContent='匯出分享碼';
+    const ta=document.getElementById('modalCode');ta.value=encShare(buildShareState());ta.readOnly=true;
+    document.getElementById('modalNote').textContent='複製後傳給他人，貼上即可重現此攤位配置（不含貼圖）';
+    document.getElementById('modalConfirm').textContent='複製分享碼';
+    document.getElementById('shareModal').classList.add('open');
+    setTimeout(()=>ta.select(),50);
+  }
+  function openImportModal(){
+    modalMode='import';
+    document.getElementById('modalTitle').textContent='匯入分享碼';
+    const ta=document.getElementById('modalCode');ta.value='';ta.readOnly=false;ta.placeholder='貼上分享碼…';
+    document.getElementById('modalNote').textContent='貼上分享碼後點擊「匯入」，目前配置將被取代（貼圖不會還原）';
+    document.getElementById('modalConfirm').textContent='匯入';
+    document.getElementById('shareModal').classList.add('open');
+    setTimeout(()=>ta.focus(),50);
+  }
+  function closeModal(){document.getElementById('shareModal').classList.remove('open');}
+  document.getElementById('modalClose').addEventListener('click',closeModal);
+  document.getElementById('modalCancel').addEventListener('click',closeModal);
+  document.getElementById('shareModal').addEventListener('click',e=>{if(e.target===document.getElementById('shareModal'))closeModal();});
+  document.getElementById('modalConfirm').addEventListener('click',async()=>{
+    const btn=document.getElementById('modalConfirm');
+    if(modalMode==='export'){
+      try{await navigator.clipboard.writeText(document.getElementById('modalCode').value);}catch{document.getElementById('modalCode').select();document.execCommand('copy');}
+      btn.textContent='已複製 ✓'; setTimeout(()=>{btn.textContent='複製分享碼';},1800);
+    }else{
+      const code=document.getElementById('modalCode').value.trim(); if(!code)return;
+      try{
+        const state=decShare(code);
+        silentReset(); Object.assign(cfg,state.cfg); syncInputsFromCfg(); rebuildBooth();
+        await applyState(state); if(!userLights.length)addDefaultLights(); saveState(); closeModal();
+      }catch{alert('分享碼無效，請確認內容是否完整。');}
+    }
+  });
+
+  /* ══ UNDO / REDO ══ */
+  const MAX_HIST=50;
+  let undoStack=[], redoStack=[];
+
+  function captureState(){
+    const s={cfg:{...cfg},fasciaPos:cfg.fasciaPos?[...cfg.fasciaPos]:null,mats:{},cubes:[],cubeIdCnt,mannequins:[],mannIdCnt,props:[],propIdCnt,userLights:[],lightIdCnt};
+    for(const [k,m] of Object.entries(bMats)) s.mats[k]={color:m.userData.baseColor,opacity:m.userData.opacity??1,roughness:m.userData.roughness??0.88,textureDataUrl:m.userData.textureDataUrl||null,pngDataUrl:m.userData.pngDataUrl||null};
+    for(const c of cubes) s.cubes.push({id:c.id,wCm:c.wCm,hCm:c.hCm,dCm:c.dCm,pos:c.mesh.position.toArray().slice(),rot:[c.mesh.rotation.x,c.mesh.rotation.y,c.mesh.rotation.z],faceColors:c.mats.map(m=>({color:m.userData.baseColor,opacity:m.userData.opacity??1,roughness:m.userData.roughness??0.75,textureDataUrl:m.userData.textureDataUrl||null,pngDataUrl:m.userData.pngDataUrl||null}))});
+    for(const m of mannequins) s.mannequins.push({id:m.id,heightCm:m.heightCm,pos:m.wrapper.position.toArray().slice(),rot:[m.wrapper.rotation.x,m.wrapper.rotation.y,m.wrapper.rotation.z]});
+    for(const p of props) s.props.push({id:p.id,type:p.type,dims:{...p.dims},pos:p.group.position.toArray().slice(),rot:[p.group.rotation.x,p.group.rotation.y,p.group.rotation.z]});
+    for(const l of userLights) s.userLights.push({id:l.id,x:l.x,y:l.y,z:l.z,color:l.color});
+    return s;
+  }
+
+  function pushHistory(){
+    undoStack.push(captureState());
+    if(undoStack.length>MAX_HIST) undoStack.shift();
+    redoStack=[];
+    updateUndoRedoUI();
+  }
+
+  function updateUndoRedoUI(){
+    const u=document.getElementById('undoBtn'), r=document.getElementById('redoBtn');
+    if(u) u.style.opacity=undoStack.length?'1':'0.35';
+    if(r) r.style.opacity=redoStack.length?'1':'0.35';
+  }
+
+  function restoreSnap(snap){
+    // Clear structure
+    if(selectedMesh){tc.detach();selectedMesh=null;}
+    document.getElementById('sel-label').textContent='未選取物件'; updateSelActions();
+    [...cubes].forEach(c=>{scene.remove(c.mesh);c.mesh.geometry.dispose();c.mats.forEach(m=>{if(m.map)m.map.dispose();m.dispose();});});
+    cubes=[];cubeIdCnt=0;
+    document.querySelectorAll('#matTarget option[value^="cube_"]').forEach(o=>o.remove());
+    [...mannequins].forEach(m=>{scene.remove(m.wrapper);m.inner.traverse(c=>{if(c.isMesh&&c.geometry)c.geometry.dispose();});});
+    mannequins=[];mannIdCnt=0;
+    [...props].forEach(p=>{scene.remove(p.group);p.group.traverse(c=>{if(c.isMesh&&c.geometry)c.geometry.dispose();});});
+    props=[];propIdCnt=0;
+    [...userLights].forEach(l=>{scene.remove(l.spot);scene.remove(l.target);scene.remove(l.bulb);l.bulb.material.dispose();});
+    userLights=[];lightIdCnt=0;
+    // Apply cfg
+    Object.assign(cfg,snap.cfg); cfg.fasciaPos=snap.fasciaPos?[...snap.fasciaPos]:null;
+    syncInputsFromCfg(); rebuildBooth();
+    // Apply materials
+    for(const [k,d] of Object.entries(snap.mats||{})){
+      const m=bMats[k];if(!m)continue;
+      if(m.map){m.map.dispose();m.map=null;}
+      m.color.setStyle(d.color);m.userData.baseColor=d.color;
+      const op=d.opacity??1; m.opacity=op;m.transparent=op<1;m.userData.opacity=op;
+      const rg=d.roughness??0.88; m.roughness=rg;m.userData.roughness=rg;
+      m.userData.hasTexture=false;m.userData.textureDataUrl=null;m.userData.pngDataUrl=null;
+      if(d.pngDataUrl)m.userData.pngDataUrl=d.pngDataUrl;
+      if(d.textureDataUrl){m.userData.hasTexture=true;m.userData.textureDataUrl=d.textureDataUrl;applyMatTexture(m,d.textureDataUrl);}
+      m.needsUpdate=true;
+    }
+    // Restore cubes
+    cubeIdCnt=snap.cubeIdCnt||0;
+    for(const cd of(snap.cubes||[])){
+      const mats=(cd.faceColors||[]).map(fc=>{const mat=makeFaceMat(fc.color||'#c8cce8',fc.opacity??1,fc.roughness??0.75);if(fc.pngDataUrl)mat.userData.pngDataUrl=fc.pngDataUrl;if(fc.textureDataUrl){mat.userData.hasTexture=true;mat.userData.textureDataUrl=fc.textureDataUrl;applyMatTexture(mat,fc.textureDataUrl);}return mat;});
+      while(mats.length<6)mats.push(makeFaceMat());
+      addCubeRaw(cd.id,cd.wCm,cd.hCm,cd.dCm,cd.pos,cd.rot,mats);
+    }
+    // Restore mannequins
+    mannIdCnt=snap.mannIdCnt||0;
+    for(const md of(snap.mannequins||[]))addMannequinRaw(md.id,md.heightCm,md.pos,md.rot);
+    // Restore props
+    propIdCnt=snap.propIdCnt||0;
+    for(const pd of(snap.props||[]))addPropRaw(pd.id,pd.type,pd.pos,pd.rot,pd.dims);
+    // Restore lights
+    lightIdCnt=snap.lightIdCnt||0;
+    for(const ld of(snap.userLights||[]))addUserLightRaw(ld.id,ld.x,ld.y,ld.z,ld.color);
+    renderAllObjects();renderLightList();syncMatUI();
+    saveState();updateUndoRedoUI();
+  }
+
+  function undo(){
+    if(!undoStack.length)return;
+    redoStack.push(captureState());
+    restoreSnap(undoStack.pop());
+  }
+  function redo(){
+    if(!redoStack.length)return;
+    undoStack.push(captureState());
+    if(undoStack.length>MAX_HIST)undoStack.shift();
+    restoreSnap(redoStack.pop());
+  }
+
+  /* ══ SAVE / LOAD / RESET ══ */
+  let saveTimer=null;
+  const saveStatus=document.getElementById('save-status');
+  function saveState(){
+    clearTimeout(saveTimer);
+    saveTimer=setTimeout(()=>{
+      const state={version:5,cfg:{...cfg},mats:{},cubes:[],cubeIdCnt,mannequins:[],mannIdCnt,userLights:[],lightIdCnt,props:[],propIdCnt};
+      for(const [k,m] of Object.entries(bMats))state.mats[k]={color:m.userData.baseColor,opacity:m.userData.opacity??1,roughness:m.userData.roughness??0.88,textureDataUrl:m.userData.textureDataUrl||null,pngDataUrl:m.userData.pngDataUrl||null};
+      for(const c of cubes)state.cubes.push({id:c.id,wCm:c.wCm,hCm:c.hCm,dCm:c.dCm,pos:c.mesh.position.toArray(),rot:[c.mesh.rotation.x,c.mesh.rotation.y,c.mesh.rotation.z],mats:c.mats.map(m=>({color:m.userData.baseColor,opacity:m.userData.opacity??1,roughness:m.userData.roughness??0.75,textureDataUrl:m.userData.textureDataUrl||null,pngDataUrl:m.userData.pngDataUrl||null}))});
+      for(const m of mannequins)state.mannequins.push({id:m.id,heightCm:m.heightCm,pos:m.wrapper.position.toArray(),rot:[m.wrapper.rotation.x,m.wrapper.rotation.y,m.wrapper.rotation.z]});
+      for(const l of userLights)state.userLights.push({id:l.id,x:l.x,y:l.y,z:l.z,color:l.color});
+      for(const p of props)state.props.push({id:p.id,type:p.type,dims:{...p.dims},pos:p.group.position.toArray(),rot:[p.group.rotation.x,p.group.rotation.y,p.group.rotation.z]});
+      try{localStorage.setItem(STORAGE_KEY,JSON.stringify(state));saveStatus.textContent='已儲存';saveStatus.classList.add('saved');setTimeout(()=>{saveStatus.textContent='●';saveStatus.classList.remove('saved');},1800);}
+      catch{saveStatus.textContent='儲存失敗';}
+    },400);
+  }
+  async function applyState(state){
+    Object.assign(cfg,state.cfg); syncInputsFromCfg(); rebuildBooth();
+    const loads=[];
+    function loadTex(mat,dataUrl){loads.push(new Promise(res=>new THREE.TextureLoader().load(dataUrl,tex=>{tex.colorSpace=THREE.SRGBColorSpace;if(mat.map)mat.map.dispose();mat.map=tex;mat.userData.hasTexture=true;mat.userData.textureDataUrl=dataUrl;mat.needsUpdate=true;res();})));}
+    for(const [k,d] of Object.entries(state.mats||{})){
+      const m=bMats[k];if(!m)continue;
+      m.color.setStyle(d.color);m.userData.baseColor=d.color;
+      if(d.opacity!=null){m.opacity=d.opacity;m.transparent=d.opacity<1;m.userData.opacity=d.opacity;}
+      if(d.roughness!=null){m.roughness=d.roughness;m.userData.roughness=d.roughness;}
+      if(d.pngDataUrl)m.userData.pngDataUrl=d.pngDataUrl;
+      if(d.textureDataUrl)loadTex(m,d.textureDataUrl);
+      m.needsUpdate=true;
+    }
+    cubeIdCnt=state.cubeIdCnt||0;
+    for(const cd of(state.cubes||[])){
+      let mats;
+      if(cd.mats&&Array.isArray(cd.mats)){
+        mats=cd.mats.map(md=>makeFaceMat(md.color||'#c8cce8',md.opacity??1,md.roughness??0.75));
+        cd.mats.forEach((md,i)=>{if(md.pngDataUrl)mats[i].userData.pngDataUrl=md.pngDataUrl;if(md.textureDataUrl)loadTex(mats[i],md.textureDataUrl);});
+      }else{mats=makeCubeMats(cd.mat?.color||'#c8cce8');if(cd.mat?.textureDataUrl)mats.forEach(m=>loadTex(m,cd.mat.textureDataUrl));}
+      addCubeRaw(cd.id,cd.wCm,cd.hCm,cd.dCm,cd.pos,cd.rot,mats);
+    }
+    mannIdCnt=state.mannIdCnt||0;
+    for(const md of(state.mannequins||[]))addMannequinRaw(md.id,md.heightCm,md.pos,md.rot);
+    lightIdCnt=state.lightIdCnt||0;
+    for(const ld of(state.userLights||[])){const lx=ld.x??((ld.xCm??0)/100),ly=ld.y??(cfg.backH+0.3),lz=ld.z??((ld.zCm??0)/100);addUserLightRaw(ld.id,lx,ly,lz,ld.color);}
+    propIdCnt=state.propIdCnt||0;
+    for(const pd of(state.props||[]))addPropRaw(pd.id,pd.type,pd.pos,pd.rot,pd.dims);
+    await Promise.all(loads);
+    renderAllObjects(); syncMatUI();
+  }
+  function syncInputsFromCfg(){
+    document.getElementById('backW').value=Math.round(cfg.backW*100);
+    document.getElementById('backH').value=Math.round(cfg.backH*100);
+    document.getElementById('panelD').value=Math.round(cfg.leftD*100);
+    document.getElementById('panelH').value=Math.round(cfg.leftH*100);
+    document.getElementById('carpetW').value=Math.round(cfg.carpetW*100);
+    document.getElementById('carpetD').value=Math.round(cfg.carpetD*100);
+    document.getElementById('showLeft').checked=cfg.showLeft;
+    document.getElementById('showRight').checked=cfg.showRight;
+  }
+  function resetAll(){
+    if(!confirm('確定要重設攤位？所有設定、物件、燈光、貼圖將回到預設狀態。'))return;
+    localStorage.removeItem(STORAGE_KEY);
+    Object.assign(cfg,DEFAULT_CFG); syncInputsFromCfg();
+    silentReset(); rebuildBooth(); addDefaultLights(); renderAllObjects(); syncMatUI();
+  }
+
+  /* ══ DRAWER TABS ══ */
+  let activeDrawerTab=null;
+  function openDrawerTab(name){
+    const drawer=document.getElementById('drawer');
+    if(activeDrawerTab===name&&drawer.classList.contains('open')){
+      drawer.classList.remove('open');
+      document.querySelectorAll('.btab').forEach(b=>b.classList.remove('active'));
+      activeDrawerTab=null; return;
+    }
+    document.querySelectorAll('.dtab').forEach(t=>t.classList.remove('active'));
+    document.getElementById('tab-'+name).classList.add('active');
+    drawer.classList.add('open');
+    document.querySelectorAll('.btab').forEach(b=>b.classList.toggle('active',b.dataset.tab===name));
+    activeDrawerTab=name;
+  }
+
+  /* ══ UI BINDINGS ══ */
+  document.querySelectorAll('.btab').forEach(btn=>btn.addEventListener('click',()=>openDrawerTab(btn.dataset.tab)));
+  document.querySelectorAll('[data-cam]').forEach(btn=>btn.addEventListener('click',()=>setCam(btn.dataset.cam)));
+
+  [['backW',v=>{cfg.backW=v/100;}],['backH',v=>{cfg.backH=v/100;}],
+   ['panelD',v=>{cfg.leftD=v/100;cfg.rightD=v/100;}],['panelH',v=>{cfg.leftH=v/100;cfg.rightH=v/100;}],
+   ['carpetW',v=>{cfg.carpetW=v/100;}],['carpetD',v=>{cfg.carpetD=v/100;}],
+  ].forEach(([id,set])=>document.getElementById(id).addEventListener('input',e=>{const v=parseFloat(e.target.value);if(!isNaN(v)&&v>0){set(v);rebuildBooth();saveState();}}));
+
+  document.getElementById('showLeft').addEventListener('change',e=>{cfg.showLeft=e.target.checked;rebuildBooth();saveState();});
+  document.getElementById('showRight').addEventListener('change',e=>{cfg.showRight=e.target.checked;rebuildBooth();saveState();});
+
+  document.querySelectorAll('.pbtn').forEach(btn=>btn.addEventListener('click',()=>{
+    pushHistory();
+    const g=addProp(btn.dataset.ptype);
+    if(g){selectObj(g);openDrawerTab('objects');saveState();}
+  }));
+
+  document.getElementById('custom-toggle').addEventListener('click',()=>{
+    const sec=document.getElementById('custom-section');
+    const tog=document.getElementById('custom-toggle');
+    sec.classList.toggle('hidden');
+    tog.classList.toggle('open',!sec.classList.contains('hidden'));
+  });
+
+  document.getElementById('addCubeBtn').addEventListener('click',()=>{
+    const w=parseFloat(document.getElementById('newW').value),h=parseFloat(document.getElementById('newH').value),d=parseFloat(document.getElementById('newD').value);
+    if(w>0&&h>0&&d>0){pushHistory();const m=addCube(w,h,d);selectObj(m);openDrawerTab('objects');saveState();}
+  });
+  document.getElementById('addMannBtn').addEventListener('click',()=>{
+    const h=parseInt(document.getElementById('newMH').value);
+    if(h>=100&&h<=220){pushHistory();const w=addMannequin(h);selectObj(w);openDrawerTab('objects');saveState();}
+  });
+  document.getElementById('addLightBtn').addEventListener('click',()=>{
+    pushHistory();
+    const x=(Math.random()-0.5)*cfg.backW*0.8,y=cfg.backH+0.3;
+    addUserLight(x,y,0,'warm');saveState();
+  });
+
+  document.getElementById('tcMove').addEventListener('click',()=>{tc.setMode('translate');document.getElementById('tcMove').classList.add('active');document.getElementById('tcRotate').classList.remove('active');});
+  document.getElementById('tcRotate').addEventListener('click',()=>{tc.setMode('rotate');document.getElementById('tcRotate').classList.add('active');document.getElementById('tcMove').classList.remove('active');});
+  document.getElementById('dupBtn').addEventListener('click',duplicateSelected);
+  document.getElementById('delSelBtn').addEventListener('click',deleteSelected);
+  document.getElementById('undoBtn').addEventListener('click',undo);
+  document.getElementById('redoBtn').addEventListener('click',redo);
+  document.getElementById('exportShareBtn').addEventListener('click',openExportModal);
+  document.getElementById('importShareBtn').addEventListener('click',openImportModal);
+  document.getElementById('resetBtn').addEventListener('click',resetAll);
+  document.querySelectorAll('.fbtn').forEach(btn=>btn.addEventListener('click',()=>{cubeActiveFace=parseInt(btn.dataset.face);syncMatUI();}));
+  window.addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});
+
+  /* keyboard shortcuts */
+  window.addEventListener('keydown',e=>{
+    if(e.target.tagName==='INPUT'||e.target.tagName==='TEXTAREA'||e.target.tagName==='SELECT')return;
+    switch(e.key){
+      case 'Delete':case 'Backspace':e.preventDefault();deleteSelected();break;
+      case 'Escape':deselect();if(document.getElementById('drawer').classList.contains('open')){document.getElementById('drawer').classList.remove('open');document.querySelectorAll('.btab').forEach(b=>b.classList.remove('active'));activeDrawerTab=null;}break;
+      case 'g':case 'G':tc.setMode('translate');document.getElementById('tcMove').classList.add('active');document.getElementById('tcRotate').classList.remove('active');break;
+      case 'r':case 'R':tc.setMode('rotate');document.getElementById('tcRotate').classList.add('active');document.getElementById('tcMove').classList.remove('active');break;
+      case 'd':case 'D':if(e.ctrlKey||e.metaKey){e.preventDefault();duplicateSelected();}break;
+      case 'z':case 'Z':if(e.ctrlKey||e.metaKey){e.preventDefault();undo();}break;
+      case 'y':case 'Y':if(e.ctrlKey||e.metaKey){e.preventDefault();redo();}break;
+    }
+  });
+
+  /* ── init ── */
+  rebuildBooth();
+  const saved=loadSaved();
+  if(saved){applyState(saved).then(()=>{if(!userLights.length)addDefaultLights();updateUndoRedoUI();});}
+  else{addDefaultLights();renderAllObjects();syncMatUI();updateUndoRedoUI();}
+
+  (function tick(){requestAnimationFrame(tick);orbit.update();renderer.render(scene,camera);})();
+}
+</script>
+</body>
+</html>
