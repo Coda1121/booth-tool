@@ -245,8 +245,8 @@
       <button class="pbtn" data-ptype="shelf">展示架<span class="pdim">80×180cm</span></button>
       <button class="pbtn" data-ptype="banner">文宣架<span class="pdim">90×200cm</span></button>
     </div>
-    <div class="sec-row" id="custom-toggle"><span class="sec">自訂物件</span><span class="arr">▶</span></div>
-    <div class="coll hidden" id="custom-section">
+    <span class="sec">自訂物件</span>
+    <div class="coll" id="custom-section">
       <span class="sec" style="font-size:9px">立方體 (cm)</span>
       <div class="add-form">
         <div class="add-dims">
@@ -1244,14 +1244,7 @@ function init(THREE, OrbitControls, TransformControls) {
     if(g){selectObj(g);openDrawerTab('objects');saveState();}
   }));
 
-  document.getElementById('custom-toggle').addEventListener('click',()=>{
-    const sec=document.getElementById('custom-section');
-    const tog=document.getElementById('custom-toggle');
-    sec.classList.toggle('hidden');
-    tog.classList.toggle('open',!sec.classList.contains('hidden'));
-  });
-
-  document.getElementById('addCubeBtn').addEventListener('click',()=>{
+document.getElementById('addCubeBtn').addEventListener('click',()=>{
     const w=parseFloat(document.getElementById('newW').value),h=parseFloat(document.getElementById('newH').value),d=parseFloat(document.getElementById('newD').value);
     if(w>0&&h>0&&d>0){pushHistory();const m=addCube(w,h,d);selectObj(m);openDrawerTab('objects');saveState();}
   });
