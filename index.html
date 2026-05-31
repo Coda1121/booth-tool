@@ -187,6 +187,52 @@
     .li-pos { display:flex; align-items:center; gap:6px; font-size:12px; color:#9898c0; flex-wrap:wrap; }
     .li-pos input[type=number] { width:56px; font-size:12px; padding:4px 6px; text-align:center; }
 
+    /* ── Help button ── */
+    #help-btn {
+      position:fixed; top:16px; right:20px;
+      width:34px; height:34px; border-radius:50%;
+      background:rgba(14,14,28,0.97); backdrop-filter:blur(16px);
+      border:1px solid rgba(255,255,255,0.18); color:#9090b8;
+      font-size:15px; font-weight:700; cursor:pointer; z-index:62;
+      display:flex; align-items:center; justify-content:center;
+      transition:background .15s,color .15s,border-color .15s;
+    }
+    #help-btn:hover { background:rgba(94,110,225,0.35); color:#d8e0ff; border-color:rgba(94,110,225,0.55); }
+
+    /* ── Tutorial ── */
+    #tutorial-overlay { position:fixed; inset:0; z-index:950; display:none; pointer-events:none; }
+    #tutorial-overlay.active { display:block; pointer-events:all; }
+    #tutorial-spotlight {
+      position:fixed; border-radius:10px; opacity:0;
+      border:2px solid rgba(94,110,225,0.9);
+      box-shadow:0 0 0 9999px rgba(0,0,5,0.74),0 0 0 5px rgba(94,110,225,0.18),0 0 32px rgba(94,110,225,0.55);
+      transition:left .32s cubic-bezier(.4,0,.2,1),top .32s cubic-bezier(.4,0,.2,1),width .32s cubic-bezier(.4,0,.2,1),height .32s cubic-bezier(.4,0,.2,1),opacity .2s;
+      pointer-events:none; z-index:951;
+    }
+    #tutorial-card {
+      position:fixed; width:300px;
+      background:rgba(14,14,28,0.99); backdrop-filter:blur(24px);
+      border:1px solid rgba(94,110,225,0.55); border-radius:16px;
+      padding:20px; z-index:952;
+      box-shadow:0 8px 40px rgba(0,0,0,0.85);
+      transition:top .32s cubic-bezier(.4,0,.2,1),left .32s cubic-bezier(.4,0,.2,1);
+      display:flex; flex-direction:column; gap:10px;
+    }
+    .tut-head { display:flex; align-items:center; justify-content:space-between; }
+    .tut-step-lbl { font-size:11px; color:#6060a0; font-variant-numeric:tabular-nums; letter-spacing:.04em; }
+    #tut-skip { background:none; border:none; color:#6060a0; font-size:11px; cursor:pointer; padding:0; }
+    #tut-skip:hover { color:#aaa; }
+    #tut-title { font-size:14px; font-weight:600; color:#e8ecff; line-height:1.4; margin:0; }
+    #tut-desc { font-size:13px; color:#9898b8; line-height:1.65; margin:0; }
+    .tut-dots { display:flex; gap:5px; justify-content:center; padding:2px 0; }
+    .tut-dot { width:6px; height:6px; border-radius:50%; background:rgba(255,255,255,0.18); transition:width .2s,background .2s; }
+    .tut-dot.active { width:16px; border-radius:3px; background:rgba(94,110,225,0.9); }
+    .tut-btns { display:flex; gap:8px; justify-content:flex-end; }
+    .tut-btn { padding:7px 14px; border-radius:8px; font-size:13px; font-weight:500; cursor:pointer; border:1px solid rgba(255,255,255,0.15); background:rgba(255,255,255,0.07); color:#b0b0cc; transition:background .12s,color .12s; }
+    .tut-btn:hover { background:rgba(255,255,255,0.15); color:#e0e0f8; }
+    #tut-next { background:rgba(94,110,225,0.42); border-color:rgba(94,110,225,0.65); color:#d8e0ff; }
+    #tut-next:hover { background:rgba(94,110,225,0.62); }
+
     /* modal */
     .moverlay { position:fixed; inset:0; background:rgba(0,0,0,0.65); backdrop-filter:blur(6px); display:none; align-items:center; justify-content:center; z-index:200; }
     .moverlay.open { display:flex; }
@@ -232,6 +278,35 @@
       <div class="dim-row"><label>寬 W</label><div class="iw"><input type="number" id="carpetW" value="300" min="50" max="800" step="10"><span class="unit">cm</span></div></div>
       <div class="dim-row"><label>深 D</label><div class="iw"><input type="number" id="carpetD" value="300" min="30" max="500" step="10"><span class="unit">cm</span></div></div>
     </div>
+    <hr class="dv">
+    <span class="sec">表面材質</span>
+    <select class="mat-sel" id="boothSurf">
+      <option value="backdrop">背板（內面）</option>
+      <option value="backdropBack">背板（外面）</option>
+      <option value="leftPanel">左側板（內面）</option>
+      <option value="leftPanelOut">左側板（外面）</option>
+      <option value="rightPanel">右側板（內面）</option>
+      <option value="rightPanelOut">右側板（外面）</option>
+      <option value="fascia">橫幅</option>
+      <option value="carpet">地毯</option>
+    </select>
+    <div class="mat-ctrl">
+      <div class="mprow" id="booth-presets">
+        <button class="mpbtn active" data-bpreset="normal">一般</button>
+        <button class="mpbtn" data-bpreset="gloss">亮面</button>
+        <button class="mpbtn" data-bpreset="acrylic">壓克力</button>
+        <button class="mpbtn" data-bpreset="glass">玻璃</button>
+      </div>
+      <div class="col-row"><label>顏色</label><input type="color" id="boothColor" value="#f0f0f8"></div>
+      <div class="slider-row"><label>透明度</label><input type="range" id="boothOpacity" class="mat-slider" min="0" max="100" value="100"><span class="slider-val" id="boothOpacityVal">100%</span></div>
+      <div class="slider-row"><label>光澤</label><input type="range" id="boothGloss" class="mat-slider" min="0" max="100" value="12"><span class="slider-val" id="boothGlossVal">12%</span></div>
+      <span class="col-note">貼圖支援 PNG 透明背景，透明區域顯示底色</span>
+      <div class="up-row">
+        <button class="ubtn" id="boothUpload">⬆ 上傳貼圖</button>
+        <button class="rbtn" id="boothReset">↺ 清除貼圖</button>
+      </div>
+      <img id="boothThumb" style="display:none" alt="">
+    </div>
   </div>
 
   <!-- 物件 -->
@@ -270,10 +345,9 @@
     <div id="all-objects-list"><p class="empty-hint">尚無物件</p></div>
   </div>
 
-  <!-- 材質 -->
+  <!-- 材質 target (內部用，不顯示) -->
   <div class="dtab" id="tab-material">
-    <span class="sec">選擇物件</span>
-    <select class="mat-sel" id="matTarget">
+    <select id="matTarget" style="display:none">
       <option value="backdrop">背板（內面）</option>
       <option value="backdropBack">背板（外面）</option>
       <option value="leftPanel">左側板（內面）</option>
@@ -283,6 +357,11 @@
       <option value="fascia">橫幅</option>
       <option value="carpet">地毯</option>
     </select>
+  </div>
+
+  <!-- 屬性 -->
+  <div class="dtab" id="tab-properties">
+    <div id="prop-info"><p class="empty-hint" style="padding:14px 0">點選場景中的物件以查看屬性</p></div>
     <div id="face-sel" style="display:none">
       <span class="sec">選擇面</span>
       <div class="face-grid">
@@ -294,8 +373,9 @@
         <button class="fbtn" data-face="3">底</button>
       </div>
     </div>
-    <div class="mat-ctrl">
-      <span class="sec">材質預設</span>
+    <hr class="dv" id="prop-mat-dv" style="display:none">
+    <span class="sec" id="prop-mat-sec" style="display:none">材質</span>
+    <div class="mat-ctrl" id="prop-mat-ctrl" style="display:none">
       <div class="mprow">
         <button class="mpbtn active" data-preset="normal">一般</button>
         <button class="mpbtn" data-preset="gloss">亮面</button>
@@ -335,8 +415,8 @@
   <div class="bg">
     <button class="btab" data-tab="booth">攤位 <span class="arr">▲</span></button>
     <button class="btab" data-tab="objects">物件 <span class="arr">▲</span></button>
-    <button class="btab" data-tab="material">材質 <span class="arr">▲</span></button>
     <button class="btab" data-tab="lights">燈光 <span class="arr">▲</span></button>
+    <button class="btab" data-tab="properties" id="prop-tab-btn" style="opacity:.38">屬性 <span class="arr">▲</span></button>
   </div>
   <div class="bs"></div>
   <div class="bg">
@@ -390,6 +470,25 @@
 </div>
 
 <input type="file" id="file-input" accept="image/*" style="display:none">
+
+<button id="help-btn" title="操作指引">?</button>
+
+<div id="tutorial-overlay">
+  <div id="tutorial-spotlight"></div>
+  <div id="tutorial-card">
+    <div class="tut-head">
+      <span class="tut-step-lbl" id="tut-step-num">1 / 9</span>
+      <button id="tut-skip">跳過教學</button>
+    </div>
+    <p id="tut-title" style="font-size:14px;font-weight:600;color:#e8ecff;line-height:1.4;margin:0"></p>
+    <p id="tut-desc" style="font-size:13px;color:#9898b8;line-height:1.65;margin:0"></p>
+    <div class="tut-dots" id="tut-dots"></div>
+    <div class="tut-btns">
+      <button class="tut-btn" id="tut-prev">← 上一步</button>
+      <button class="tut-btn" id="tut-next">下一步 →</button>
+    </div>
+  </div>
+</div>
 
 <script>
 const THREE_URL = 'https://esm.sh/three@0.165.0';
@@ -621,7 +720,7 @@ function init(THREE, OrbitControls, TransformControls) {
     ng.position.copy(pos); ng.rotation.set(...rot);
     scene.add(ng); prop.group=ng;
     if(wasSelected){selectedMesh=ng;tc.attach(ng);}
-    renderAllObjects(); saveState();
+    renderAllObjects(); renderPropPanel(); saveState();
   }
 
   /* ══ MANNEQUINS ══ */
@@ -674,27 +773,28 @@ function init(THREE, OrbitControls, TransformControls) {
     inner.traverse(c=>{if(c.isMesh)c.userData.mannequinId=id;});
     mann.wrapper.add(inner); mann.inner=inner; mann.heightCm=newH;
     if(selectedMesh===mann.wrapper)tc.attach(mann.wrapper);
-    renderAllObjects(); saveState();
+    renderAllObjects(); renderPropPanel(); saveState();
   }
 
   /* ══ CUBES ══ */
   let cubes=[],cubeIdCnt=0,cubeActiveFace=4;
   function makeFaceMat(hex='#c8cce8',opacity=1,roughness=0.75){const m=new THREE.MeshStandardMaterial({color:new THREE.Color(hex),roughness,transparent:opacity<1,opacity});m.userData={baseColor:hex,opacity,roughness,hasTexture:false,textureDataUrl:null,pngDataUrl:null};return m;}
   function makeCubeMats(h){const d='#c8cce8';if(!h)return Array(6).fill(null).map(()=>makeFaceMat(d));if(!Array.isArray(h))return Array(6).fill(null).map(()=>makeFaceMat(h||d));return Array(6).fill(null).map((_,i)=>makeFaceMat(h[i]||d));}
-  function _spawnCube(id,wCm,hCm,dCm,posArr,rotArr,mats){
+  function _spawnCube(id,wCm,hCm,dCm,posArr,rotArr,mats,name){
     if(!mats)mats=makeCubeMats();
+    const cubeLabel=name||`立方體 ${id}`;
     const mesh=new THREE.Mesh(new THREE.BoxGeometry(wCm/100,hCm/100,dCm/100),mats);
     mesh.userData.cubeId=id;
     if(posArr)mesh.position.fromArray(posArr); else mesh.position.set(0,hCm/200,cfg.carpetD/2);
     if(rotArr)mesh.rotation.set(rotArr[0],rotArr[1],rotArr[2]);
     mesh.castShadow=mesh.receiveShadow=true; scene.add(mesh);
-    cubes.push({id,wCm,hCm,dCm,mesh,mats});
-    const opt=document.createElement('option');opt.value='cube_'+id;opt.textContent=`立方體 ${id}`;
+    cubes.push({id,wCm,hCm,dCm,mesh,mats,name:cubeLabel});
+    const opt=document.createElement('option');opt.value='cube_'+id;opt.textContent=cubeLabel;
     document.getElementById('matTarget').appendChild(opt);
     renderAllObjects(); return mesh;
   }
   function addCube(w,h,d,pos,rot,mats){cubeIdCnt++;return _spawnCube(cubeIdCnt,w,h,d,pos,rot,mats);}
-  function addCubeRaw(id,w,h,d,pos,rot,mats){return _spawnCube(id,w,h,d,pos,rot,mats);}
+  function addCubeRaw(id,w,h,d,pos,rot,mats,name){return _spawnCube(id,w,h,d,pos,rot,mats,name);}
   function removeCube(id){
     const idx=cubes.findIndex(c=>c.id===id); if(idx===-1) return;
     const{mesh,mats}=cubes[idx]; if(selectedMesh===mesh)deselect();
@@ -702,6 +802,29 @@ function init(THREE, OrbitControls, TransformControls) {
     mats.forEach(m=>{if(m.map)m.map.dispose();m.dispose();});
     cubes.splice(idx,1); document.querySelector(`#matTarget option[value="cube_${id}"]`)?.remove();
     renderAllObjects(); saveState();
+  }
+  function renameCube(id,newName){
+    const cube=cubes.find(c=>c.id===id); if(!cube) return;
+    cube.name=newName||`立方體 ${id}`;
+    const opt=document.querySelector(`#matTarget option[value="cube_${id}"]`);
+    if(opt)opt.textContent=cube.name;
+    renderAllObjects(); saveState();
+  }
+  function resizeCube(id,newDims){
+    const cube=cubes.find(c=>c.id===id); if(!cube) return;
+    pushHistory();
+    const wasSelected=selectedMesh===cube.mesh;
+    if(wasSelected)tc.detach();
+    const pos=cube.mesh.position.clone();
+    const rot=[cube.mesh.rotation.x,cube.mesh.rotation.y,cube.mesh.rotation.z];
+    scene.remove(cube.mesh); cube.mesh.geometry.dispose();
+    Object.assign(cube,newDims);
+    const mesh=new THREE.Mesh(new THREE.BoxGeometry(cube.wCm/100,cube.hCm/100,cube.dCm/100),cube.mats);
+    mesh.userData.cubeId=id; mesh.castShadow=mesh.receiveShadow=true;
+    mesh.position.copy(pos); mesh.rotation.set(...rot);
+    scene.add(mesh); cube.mesh=mesh;
+    if(wasSelected){selectedMesh=mesh;tc.attach(mesh);}
+    renderAllObjects(); renderPropPanel(); saveState();
   }
 
   /* ══ LIGHTS ══ */
@@ -766,36 +889,23 @@ function init(THREE, OrbitControls, TransformControls) {
     // Fascia
     list.appendChild(mkBase('橫幅','固定',fasciaMesh,()=>{if(fasciaMesh)selectObj(fasciaMesh);},null));
 
-    // Props with dimension inputs
+    // Props
     props.forEach(p=>{
       const def=PROP_DEFS[p.type];
       const el=mkBase(`${def.label} ${p.id}`,'道具',p.group,()=>selectObj(p.group),()=>removeProp(p.id));
-      const sub=document.createElement('div'); sub.className='obj-sub';
-      def.dimFields.forEach(f=>{
-        const lbl=document.createElement('span');lbl.textContent=f.label;sub.appendChild(lbl);
-        const inp=document.createElement('input');inp.type='number';inp.value=p.dims[f.key];inp.min=f.min;inp.max=f.max;inp.step=f.step;
-        inp.style.cssText='width:44px;font-size:10px;padding:2px 4px';
-        inp.addEventListener('change',()=>{const v=parseFloat(inp.value);if(!isNaN(v)&&v>=f.min&&v<=f.max)resizeProp(p.id,{[f.key]:f.step===1?Math.round(v):v});});
-        sub.appendChild(inp);
-        const u=document.createElement('span');u.textContent=f.unit;u.style.color='#6868a0';sub.appendChild(u);
-      });
-      el.appendChild(sub); list.appendChild(el);
+      list.appendChild(el);
     });
 
     // Cubes
     cubes.forEach(c=>{
-      const el=mkBase(`立方體 ${c.id}`,'自訂',c.mesh,()=>selectObj(c.mesh),()=>removeCube(c.id));
-      const sub=document.createElement('div');sub.className='obj-sub';sub.textContent=`${c.wCm} × ${c.hCm} × ${c.dCm} cm`;
-      el.appendChild(sub);list.appendChild(el);
+      const el=mkBase(c.name,'自訂',c.mesh,()=>selectObj(c.mesh),()=>removeCube(c.id));
+      list.appendChild(el);
     });
 
     // Mannequins
     mannequins.forEach(m=>{
       const el=mkBase(`假人 ${m.id}`,'假人',m.wrapper,()=>selectObj(m.wrapper),()=>removeMannequin(m.id));
-      const sub=document.createElement('div');sub.className='obj-sub';
-      sub.innerHTML=`身高 <input type="number" class="mh" value="${m.heightCm}" min="100" max="220" step="5" style="width:44px;font-size:10px;padding:2px 4px"> cm`;
-      sub.querySelector('.mh').addEventListener('change',e=>{const v=parseInt(e.target.value);if(v>=100&&v<=220)resizeMannequin(m.id,v);});
-      el.appendChild(sub);list.appendChild(el);
+      list.appendChild(el);
     });
 
     if(total===1)list.appendChild(Object.assign(document.createElement('p'),{className:'empty-hint',textContent:'新增道具或物件後會顯示在此'}));
@@ -815,6 +925,94 @@ function init(THREE, OrbitControls, TransformControls) {
     del.style.display=isFascia?'none':'';
     if(!isFascia)del.textContent=isLight?'✕ 移除':'✕ 刪除';
   }
+  function updatePropTabBtn(){
+    const btn=document.getElementById('prop-tab-btn');
+    if(btn)btn.style.opacity=selectedMesh?'1':'0.38';
+  }
+
+  function renderPropPanel(){
+    const propInfo=document.getElementById('prop-info');
+    const faceSel=document.getElementById('face-sel');
+    const matCtrl=document.getElementById('prop-mat-ctrl');
+    const matDv=document.getElementById('prop-mat-dv');
+    const matSec=document.getElementById('prop-mat-sec');
+    function showMat(target){
+      document.getElementById('matTarget').value=target;
+      const isCube=target.startsWith('cube_');
+      faceSel.style.display=isCube?'flex':'none';
+      if(isCube)document.querySelectorAll('.fbtn').forEach(b=>b.classList.toggle('active',parseInt(b.dataset.face)===cubeActiveFace));
+      matCtrl.style.display='flex'; matDv.style.display=''; matSec.style.display='';
+      syncMatUI();
+    }
+    function hideMat(){
+      faceSel.style.display='none'; matCtrl.style.display='none';
+      matDv.style.display='none'; matSec.style.display='none';
+    }
+    propInfo.innerHTML='';
+    if(!selectedMesh){
+      propInfo.innerHTML='<p class="empty-hint" style="padding:14px 0">點選場景中的物件以查看屬性</p>';
+      hideMat(); return;
+    }
+    const cube=cubes.find(c=>c.mesh===selectedMesh);
+    const prop=props.find(p=>p.group===selectedMesh);
+    const mann=mannequins.find(m=>m.wrapper===selectedMesh);
+    const isFascia=selectedMesh===fasciaMesh;
+    if(cube){
+      const hdr=document.createElement('span');hdr.className='sec';hdr.textContent='立方體';propInfo.appendChild(hdr);
+      const dimGroup=document.createElement('div');dimGroup.className='dim-group';
+      // 名稱
+      const nameRow=document.createElement('div');nameRow.className='dim-row';
+      const nLbl=document.createElement('label');nLbl.textContent='名稱';nameRow.appendChild(nLbl);
+      const nWrap=document.createElement('div');nWrap.className='iw';nWrap.style.flex='1';
+      const nInp=document.createElement('input');nInp.type='text';nInp.value=cube.name;
+      nInp.style.cssText='width:100%;text-align:left;';
+      nInp.addEventListener('change',()=>renameCube(cube.id,nInp.value.trim()||`立方體 ${cube.id}`));
+      nWrap.appendChild(nInp);nameRow.appendChild(nWrap);dimGroup.appendChild(nameRow);
+      // W H D
+      [{label:'寬 W',key:'wCm',min:5,max:500,step:5},{label:'高 H',key:'hCm',min:5,max:400,step:5},{label:'深 D',key:'dCm',min:5,max:500,step:5}].forEach(f=>{
+        const row=document.createElement('div');row.className='dim-row';
+        const lbl=document.createElement('label');lbl.textContent=f.label;row.appendChild(lbl);
+        const iw=document.createElement('div');iw.className='iw';
+        const inp=document.createElement('input');inp.type='number';inp.value=cube[f.key];inp.min=f.min;inp.max=f.max;inp.step=f.step;
+        inp.addEventListener('change',()=>{const v=parseFloat(inp.value);if(!isNaN(v)&&v>=f.min&&v<=f.max)resizeCube(cube.id,{[f.key]:v});});
+        const u=document.createElement('span');u.className='unit';u.textContent='cm';
+        iw.appendChild(inp);iw.appendChild(u);row.appendChild(iw);dimGroup.appendChild(row);
+      });
+      propInfo.appendChild(dimGroup);
+      showMat('cube_'+cube.id);
+    } else if(prop){
+      const def=PROP_DEFS[prop.type];
+      const hdr=document.createElement('span');hdr.className='sec';hdr.textContent=def.label+' — 尺寸';propInfo.appendChild(hdr);
+      const dimGroup=document.createElement('div');dimGroup.className='dim-group';
+      def.dimFields.forEach(f=>{
+        const row=document.createElement('div');row.className='dim-row';
+        const lbl=document.createElement('label');lbl.textContent=f.label;row.appendChild(lbl);
+        const iw=document.createElement('div');iw.className='iw';
+        const inp=document.createElement('input');inp.type='number';inp.value=prop.dims[f.key];inp.min=f.min;inp.max=f.max;inp.step=f.step;
+        inp.addEventListener('change',()=>{const v=f.step===1?Math.round(parseFloat(inp.value)):parseFloat(inp.value);if(!isNaN(v)&&v>=f.min&&v<=f.max)resizeProp(prop.id,{[f.key]:v});});
+        const u=document.createElement('span');u.className='unit';u.textContent=f.unit;
+        iw.appendChild(inp);iw.appendChild(u);row.appendChild(iw);dimGroup.appendChild(row);
+      });
+      propInfo.appendChild(dimGroup);
+      hideMat();
+    } else if(mann){
+      const hdr=document.createElement('span');hdr.className='sec';hdr.textContent='假人 — 尺寸';propInfo.appendChild(hdr);
+      const dimGroup=document.createElement('div');dimGroup.className='dim-group';
+      const row=document.createElement('div');row.className='dim-row';
+      const lbl=document.createElement('label');lbl.textContent='身高';row.appendChild(lbl);
+      const iw=document.createElement('div');iw.className='iw';
+      const inp=document.createElement('input');inp.type='number';inp.value=mann.heightCm;inp.min=100;inp.max=220;inp.step=5;
+      inp.addEventListener('change',()=>{const v=parseInt(inp.value);if(v>=100&&v<=220)resizeMannequin(mann.id,v);});
+      const u=document.createElement('span');u.className='unit';u.textContent='cm';
+      iw.appendChild(inp);iw.appendChild(u);row.appendChild(iw);dimGroup.appendChild(row);
+      propInfo.appendChild(dimGroup);
+      hideMat();
+    } else if(isFascia){
+      const hdr=document.createElement('span');hdr.className='sec';hdr.textContent='橫幅';propInfo.appendChild(hdr);
+      showMat('fascia');
+    }
+  }
+
   function selectObj(obj){
     selectedMesh=obj; tc.attach(obj);
     const cube=cubes.find(c=>c.mesh===obj);
@@ -823,17 +1021,17 @@ function init(THREE, OrbitControls, TransformControls) {
     const prop=props.find(p=>p.group===obj);
     const isFascia=obj===fasciaMesh;
     document.getElementById('sel-label').textContent=
-      cube?`立方體 ${cube.id}`:mann?`假人 ${mann.id}`:light?`燈 ${light.id}`:
+      cube?cube.name:mann?`假人 ${mann.id}`:light?`燈 ${light.id}`:
       prop?`${PROP_DEFS[prop.type].label} ${prop.id}`:isFascia?'橫幅':'';
-    if(cube){document.getElementById('matTarget').value='cube_'+cube.id;syncMatUI();}
-    if(isFascia){openDrawerTab('material');document.getElementById('matTarget').value='fascia';syncMatUI();}
-    if(light)openDrawerTab('lights');
-    updateSelActions(); renderAllObjects(); renderLightList();
+    if(light){openDrawerTab('lights',true);}
+    else{openDrawerTab('properties',true);}
+    updateSelActions(); renderAllObjects(); renderLightList(); updatePropTabBtn();
   }
   function deselect(){
     selectedMesh=null; tc.detach();
     document.getElementById('sel-label').textContent='未選取物件';
-    updateSelActions(); renderAllObjects(); renderLightList();
+    renderPropPanel();
+    updateSelActions(); renderAllObjects(); renderLightList(); updatePropTabBtn();
   }
 
   function duplicateSelected(){
@@ -916,6 +1114,64 @@ function init(THREE, OrbitControls, TransformControls) {
 
   document.getElementById('matTarget').addEventListener('change',syncMatUI);
 
+  /* ══ BOOTH SURFACE MATERIAL UI ══ */
+  function syncBoothMat(){
+    const key=document.getElementById('boothSurf').value;
+    const mat=bMats[key]; if(!mat) return;
+    document.getElementById('boothColor').value=mat.userData.baseColor||'#f0f0f8';
+    const op=Math.round((mat.userData.opacity??1)*100);
+    document.getElementById('boothOpacity').value=op;
+    document.getElementById('boothOpacityVal').textContent=op+'%';
+    const gl=Math.round((1-(mat.userData.roughness??0.88))*100);
+    document.getElementById('boothGloss').value=gl;
+    document.getElementById('boothGlossVal').textContent=gl+'%';
+    const t=document.getElementById('boothThumb');
+    if(mat.userData.hasTexture&&mat.userData.textureDataUrl){t.src=mat.userData.textureDataUrl;t.style.display='block';}
+    else t.style.display='none';
+  }
+  document.getElementById('boothSurf').addEventListener('change',syncBoothMat);
+  document.getElementById('boothColor').addEventListener('input',e=>{
+    const mat=bMats[document.getElementById('boothSurf').value]; if(!mat) return;
+    const color=e.target.value;
+    mat.color.setStyle(color); mat.userData.baseColor=color; mat.needsUpdate=true;
+    if(mat.userData.pngDataUrl){compositeOnColor(mat.userData.pngDataUrl,color,comp=>{mat.userData.textureDataUrl=comp;applyMatTexture(mat,comp);const t=document.getElementById('boothThumb');t.src=comp;t.style.display='block';});}
+    saveState();
+  });
+  document.getElementById('boothOpacity').addEventListener('input',e=>{
+    const mat=bMats[document.getElementById('boothSurf').value]; if(!mat) return;
+    const op=parseInt(e.target.value)/100;
+    mat.opacity=op; mat.transparent=op<1; mat.userData.opacity=op; mat.needsUpdate=true;
+    document.getElementById('boothOpacityVal').textContent=e.target.value+'%';
+    saveState();
+  });
+  document.getElementById('boothGloss').addEventListener('input',e=>{
+    const mat=bMats[document.getElementById('boothSurf').value]; if(!mat) return;
+    const roughness=1-parseInt(e.target.value)/100;
+    mat.roughness=roughness; mat.userData.roughness=roughness; mat.needsUpdate=true;
+    document.getElementById('boothGlossVal').textContent=e.target.value+'%';
+    saveState();
+  });
+  document.querySelectorAll('[data-bpreset]').forEach(btn=>btn.addEventListener('click',()=>{
+    const mat=bMats[document.getElementById('boothSurf').value]; if(!mat) return;
+    const p=MAT_PRESETS[btn.dataset.bpreset];
+    mat.opacity=p.opacity; mat.transparent=p.opacity<1; mat.roughness=p.roughness;
+    mat.userData.opacity=p.opacity; mat.userData.roughness=p.roughness; mat.needsUpdate=true;
+    document.querySelectorAll('[data-bpreset]').forEach(b=>b.classList.toggle('active',b===btn));
+    syncBoothMat(); saveState();
+  }));
+  let boothPendingUpload=false;
+  document.getElementById('boothUpload').addEventListener('click',()=>{
+    boothPendingUpload=true;
+    pendingKey=document.getElementById('boothSurf').value; pendingFace=0; fileInput.click();
+  });
+  document.getElementById('boothReset').addEventListener('click',()=>{
+    const mat=bMats[document.getElementById('boothSurf').value]; if(!mat) return;
+    if(mat.map){mat.map.dispose();mat.map=null;}
+    mat.userData.hasTexture=false; mat.userData.textureDataUrl=null; mat.userData.pngDataUrl=null; mat.needsUpdate=true;
+    const t=document.getElementById('boothThumb'); t.src=''; t.style.display='none';
+    saveState();
+  });
+
   document.getElementById('matColor').addEventListener('input',e=>{
     const mat=getActiveMat();if(!mat)return;
     const color=e.target.value;
@@ -975,18 +1231,21 @@ function init(THREE, OrbitControls, TransformControls) {
       if(key.startsWith('cube_')){const c=cubes.find(c=>c.id===parseInt(key.split('_')[1]));mat=c?c.mats[face]:null;}
       else mat=bMats[key];
       if(!mat)return;
+      const isBooth=!!bMats[key];
       if(isPng){
         mat.userData.pngDataUrl=rawUrl;
         compositeOnColor(rawUrl,mat.userData.baseColor||'#ffffff',comp=>{
           mat.userData.textureDataUrl=comp;mat.userData.hasTexture=true;
           applyMatTexture(mat,comp);
           const t=document.getElementById('matThumb');t.src=comp;t.style.display='block';
+          if(isBooth)syncBoothMat();
           saveState();
         });
       }else{
         mat.userData.pngDataUrl=null;mat.userData.textureDataUrl=rawUrl;mat.userData.hasTexture=true;
         applyMatTexture(mat,rawUrl);
         const t=document.getElementById('matThumb');t.src=rawUrl;t.style.display='block';
+        if(isBooth)syncBoothMat();
         saveState();
       }
     },isPng);
@@ -997,7 +1256,7 @@ function init(THREE, OrbitControls, TransformControls) {
   function buildShareState(){
     const s={version:4,cfg:{...cfg},mats:{},cubes:[],cubeIdCnt,mannequins:[],mannIdCnt,userLights:[],lightIdCnt,props:[],propIdCnt};
     for(const [k,m] of Object.entries(bMats))s.mats[k]={color:m.userData.baseColor,opacity:m.userData.opacity??1,roughness:m.userData.roughness??0.88,textureDataUrl:null,pngDataUrl:null};
-    for(const c of cubes)s.cubes.push({id:c.id,wCm:c.wCm,hCm:c.hCm,dCm:c.dCm,pos:c.mesh.position.toArray(),rot:[c.mesh.rotation.x,c.mesh.rotation.y,c.mesh.rotation.z],mats:c.mats.map(m=>({color:m.userData.baseColor,textureDataUrl:null}))});
+    for(const c of cubes)s.cubes.push({id:c.id,name:c.name,wCm:c.wCm,hCm:c.hCm,dCm:c.dCm,pos:c.mesh.position.toArray(),rot:[c.mesh.rotation.x,c.mesh.rotation.y,c.mesh.rotation.z],mats:c.mats.map(m=>({color:m.userData.baseColor,textureDataUrl:null}))});
     for(const m of mannequins)s.mannequins.push({id:m.id,heightCm:m.heightCm,pos:m.wrapper.position.toArray(),rot:[m.wrapper.rotation.x,m.wrapper.rotation.y,m.wrapper.rotation.z]});
     for(const l of userLights)s.userLights.push({id:l.id,x:l.x,y:l.y,z:l.z,color:l.color});
     for(const p of props)s.props.push({id:p.id,type:p.type,dims:{...p.dims},pos:p.group.position.toArray(),rot:[p.group.rotation.x,p.group.rotation.y,p.group.rotation.z]});
@@ -1066,7 +1325,7 @@ function init(THREE, OrbitControls, TransformControls) {
   function captureState(){
     const s={cfg:{...cfg},fasciaPos:cfg.fasciaPos?[...cfg.fasciaPos]:null,mats:{},cubes:[],cubeIdCnt,mannequins:[],mannIdCnt,props:[],propIdCnt,userLights:[],lightIdCnt};
     for(const [k,m] of Object.entries(bMats)) s.mats[k]={color:m.userData.baseColor,opacity:m.userData.opacity??1,roughness:m.userData.roughness??0.88,textureDataUrl:m.userData.textureDataUrl||null,pngDataUrl:m.userData.pngDataUrl||null};
-    for(const c of cubes) s.cubes.push({id:c.id,wCm:c.wCm,hCm:c.hCm,dCm:c.dCm,pos:c.mesh.position.toArray().slice(),rot:[c.mesh.rotation.x,c.mesh.rotation.y,c.mesh.rotation.z],faceColors:c.mats.map(m=>({color:m.userData.baseColor,opacity:m.userData.opacity??1,roughness:m.userData.roughness??0.75,textureDataUrl:m.userData.textureDataUrl||null,pngDataUrl:m.userData.pngDataUrl||null}))});
+    for(const c of cubes) s.cubes.push({id:c.id,name:c.name,wCm:c.wCm,hCm:c.hCm,dCm:c.dCm,pos:c.mesh.position.toArray().slice(),rot:[c.mesh.rotation.x,c.mesh.rotation.y,c.mesh.rotation.z],faceColors:c.mats.map(m=>({color:m.userData.baseColor,opacity:m.userData.opacity??1,roughness:m.userData.roughness??0.75,textureDataUrl:m.userData.textureDataUrl||null,pngDataUrl:m.userData.pngDataUrl||null}))});
     for(const m of mannequins) s.mannequins.push({id:m.id,heightCm:m.heightCm,pos:m.wrapper.position.toArray().slice(),rot:[m.wrapper.rotation.x,m.wrapper.rotation.y,m.wrapper.rotation.z]});
     for(const p of props) s.props.push({id:p.id,type:p.type,dims:{...p.dims},pos:p.group.position.toArray().slice(),rot:[p.group.rotation.x,p.group.rotation.y,p.group.rotation.z]});
     for(const l of userLights) s.userLights.push({id:l.id,x:l.x,y:l.y,z:l.z,color:l.color});
@@ -1119,7 +1378,7 @@ function init(THREE, OrbitControls, TransformControls) {
     for(const cd of(snap.cubes||[])){
       const mats=(cd.faceColors||[]).map(fc=>{const mat=makeFaceMat(fc.color||'#c8cce8',fc.opacity??1,fc.roughness??0.75);if(fc.pngDataUrl)mat.userData.pngDataUrl=fc.pngDataUrl;if(fc.textureDataUrl){mat.userData.hasTexture=true;mat.userData.textureDataUrl=fc.textureDataUrl;applyMatTexture(mat,fc.textureDataUrl);}return mat;});
       while(mats.length<6)mats.push(makeFaceMat());
-      addCubeRaw(cd.id,cd.wCm,cd.hCm,cd.dCm,cd.pos,cd.rot,mats);
+      addCubeRaw(cd.id,cd.wCm,cd.hCm,cd.dCm,cd.pos,cd.rot,mats,cd.name);
     }
     // Restore mannequins
     mannIdCnt=snap.mannIdCnt||0;
@@ -1154,7 +1413,7 @@ function init(THREE, OrbitControls, TransformControls) {
     saveTimer=setTimeout(()=>{
       const state={version:5,cfg:{...cfg},mats:{},cubes:[],cubeIdCnt,mannequins:[],mannIdCnt,userLights:[],lightIdCnt,props:[],propIdCnt};
       for(const [k,m] of Object.entries(bMats))state.mats[k]={color:m.userData.baseColor,opacity:m.userData.opacity??1,roughness:m.userData.roughness??0.88,textureDataUrl:m.userData.textureDataUrl||null,pngDataUrl:m.userData.pngDataUrl||null};
-      for(const c of cubes)state.cubes.push({id:c.id,wCm:c.wCm,hCm:c.hCm,dCm:c.dCm,pos:c.mesh.position.toArray(),rot:[c.mesh.rotation.x,c.mesh.rotation.y,c.mesh.rotation.z],mats:c.mats.map(m=>({color:m.userData.baseColor,opacity:m.userData.opacity??1,roughness:m.userData.roughness??0.75,textureDataUrl:m.userData.textureDataUrl||null,pngDataUrl:m.userData.pngDataUrl||null}))});
+      for(const c of cubes)state.cubes.push({id:c.id,name:c.name,wCm:c.wCm,hCm:c.hCm,dCm:c.dCm,pos:c.mesh.position.toArray(),rot:[c.mesh.rotation.x,c.mesh.rotation.y,c.mesh.rotation.z],mats:c.mats.map(m=>({color:m.userData.baseColor,opacity:m.userData.opacity??1,roughness:m.userData.roughness??0.75,textureDataUrl:m.userData.textureDataUrl||null,pngDataUrl:m.userData.pngDataUrl||null}))});
       for(const m of mannequins)state.mannequins.push({id:m.id,heightCm:m.heightCm,pos:m.wrapper.position.toArray(),rot:[m.wrapper.rotation.x,m.wrapper.rotation.y,m.wrapper.rotation.z]});
       for(const l of userLights)state.userLights.push({id:l.id,x:l.x,y:l.y,z:l.z,color:l.color});
       for(const p of props)state.props.push({id:p.id,type:p.type,dims:{...p.dims},pos:p.group.position.toArray(),rot:[p.group.rotation.x,p.group.rotation.y,p.group.rotation.z]});
@@ -1182,7 +1441,7 @@ function init(THREE, OrbitControls, TransformControls) {
         mats=cd.mats.map(md=>makeFaceMat(md.color||'#c8cce8',md.opacity??1,md.roughness??0.75));
         cd.mats.forEach((md,i)=>{if(md.pngDataUrl)mats[i].userData.pngDataUrl=md.pngDataUrl;if(md.textureDataUrl)loadTex(mats[i],md.textureDataUrl);});
       }else{mats=makeCubeMats(cd.mat?.color||'#c8cce8');if(cd.mat?.textureDataUrl)mats.forEach(m=>loadTex(m,cd.mat.textureDataUrl));}
-      addCubeRaw(cd.id,cd.wCm,cd.hCm,cd.dCm,cd.pos,cd.rot,mats);
+      addCubeRaw(cd.id,cd.wCm,cd.hCm,cd.dCm,cd.pos,cd.rot,mats,cd.name);
     }
     mannIdCnt=state.mannIdCnt||0;
     for(const md of(state.mannequins||[]))addMannequinRaw(md.id,md.heightCm,md.pos,md.rot);
@@ -1212,9 +1471,9 @@ function init(THREE, OrbitControls, TransformControls) {
 
   /* ══ DRAWER TABS ══ */
   let activeDrawerTab=null;
-  function openDrawerTab(name){
+  function openDrawerTab(name, force=false){
     const drawer=document.getElementById('drawer');
-    if(activeDrawerTab===name&&drawer.classList.contains('open')){
+    if(!force && activeDrawerTab===name&&drawer.classList.contains('open')){
       drawer.classList.remove('open');
       document.querySelectorAll('.btab').forEach(b=>b.classList.remove('active'));
       activeDrawerTab=null; return;
@@ -1224,6 +1483,8 @@ function init(THREE, OrbitControls, TransformControls) {
     drawer.classList.add('open');
     document.querySelectorAll('.btab').forEach(b=>b.classList.toggle('active',b.dataset.tab===name));
     activeDrawerTab=name;
+    if(name==='booth')syncBoothMat();
+    if(name==='properties')renderPropPanel();
   }
 
   /* ══ UI BINDINGS ══ */
@@ -1241,16 +1502,16 @@ function init(THREE, OrbitControls, TransformControls) {
   document.querySelectorAll('.pbtn').forEach(btn=>btn.addEventListener('click',()=>{
     pushHistory();
     const g=addProp(btn.dataset.ptype);
-    if(g){selectObj(g);openDrawerTab('objects');saveState();}
+    if(g){selectObj(g);saveState();}
   }));
 
-document.getElementById('addCubeBtn').addEventListener('click',()=>{
+  document.getElementById('addCubeBtn').addEventListener('click',()=>{
     const w=parseFloat(document.getElementById('newW').value),h=parseFloat(document.getElementById('newH').value),d=parseFloat(document.getElementById('newD').value);
-    if(w>0&&h>0&&d>0){pushHistory();const m=addCube(w,h,d);selectObj(m);openDrawerTab('objects');saveState();}
+    if(w>0&&h>0&&d>0){pushHistory();const m=addCube(w,h,d);selectObj(m);saveState();}
   });
   document.getElementById('addMannBtn').addEventListener('click',()=>{
     const h=parseInt(document.getElementById('newMH').value);
-    if(h>=100&&h<=220){pushHistory();const w=addMannequin(h);selectObj(w);openDrawerTab('objects');saveState();}
+    if(h>=100&&h<=220){pushHistory();const w=addMannequin(h);selectObj(w);saveState();}
   });
   document.getElementById('addLightBtn').addEventListener('click',()=>{
     pushHistory();
@@ -1282,6 +1543,87 @@ document.getElementById('addCubeBtn').addEventListener('click',()=>{
       case 'z':case 'Z':if(e.ctrlKey||e.metaKey){e.preventDefault();undo();}break;
       case 'y':case 'Y':if(e.ctrlKey||e.metaKey){e.preventDefault();redo();}break;
     }
+  });
+
+  /* ══ TUTORIAL ══ */
+  const TUTORIAL_STEPS=[
+    {title:'歡迎使用攤位模擬器',desc:'這個工具讓你在 3D 場景中快速規劃展覽攤位。跟著幾個步驟就能上手，隨時可以點右上角 ? 重看。',target:null},
+    {title:'① 設定攤位尺寸',desc:'點擊「攤位」頁籤，設定背板、側板的寬高，以及地毯大小。所有尺寸單位為公分。',target:'[data-tab="booth"]'},
+    {title:'② 調整攤位表面材質',desc:'「攤位」頁籤底部有「表面材質」區塊，可以選擇背板、側板、地毯等表面，調整顏色、光澤，或上傳圖片。',target:'[data-tab="booth"]'},
+    {title:'③ 新增道具與物件',desc:'點擊「物件」頁籤，從道具庫一鍵新增展示桌、椅子、架子等；也可以新增自訂立方體或假人比例尺。',target:'[data-tab="objects"]'},
+    {title:'④ 屬性面板：一站調整',desc:'點擊場景中任何物件，「屬性」頁籤會自動開啟，讓你在同一個地方調整命名、尺寸和材質，不需要切換頁籤。',target:'#prop-tab-btn'},
+    {title:'⑤ 移動與旋轉',desc:'選取物件後，拖曳場景中的箭頭軸來移動。按 G 切換移動模式、R 切換旋轉模式。開啟「吸附」可以對齊網格。',target:'#tcMove'},
+    {title:'⑥ 新增燈光',desc:'點擊「燈光」頁籤新增燈具，可以選擇黃光或白光。在場景中直接拖曳燈泡球體來調整位置和高度。',target:'[data-tab="lights"]'},
+    {title:'⑦ 切換視角',desc:'使用「透視、正面、側面、俯視」按鈕切換觀察角度。也可以用滑鼠拖曳旋轉、滾輪縮放、右鍵平移。',target:'[data-cam="perspective"]'},
+    {title:'⑧ 復原與重做',desc:'操作失誤別擔心！點「↩ 復原」還原上一步，或按 Ctrl+Z。「↪ 重做」是 Ctrl+Y。配置也會自動儲存在瀏覽器。',target:'#undoBtn'},
+    {title:'⑨ 分享與匯入',desc:'點「↑ 分享」產生分享碼，傳給他人。對方點「↓ 匯入」貼上分享碼，即可完整重現你的攤位配置。',target:'#exportShareBtn'},
+  ];
+  let tutStep=0;
+
+  function tutShow(){
+    tutStep=0;
+    document.getElementById('tutorial-overlay').classList.add('active');
+    tutRender();
+  }
+  function tutClose(){
+    document.getElementById('tutorial-overlay').classList.remove('active');
+    document.getElementById('tutorial-spotlight').style.opacity='0';
+  }
+  function tutRender(){
+    const s=TUTORIAL_STEPS[tutStep];
+    const total=TUTORIAL_STEPS.length;
+    document.getElementById('tut-step-num').textContent=`${tutStep+1} / ${total}`;
+    document.getElementById('tut-title').textContent=s.title;
+    document.getElementById('tut-desc').textContent=s.desc;
+    // dots
+    const dots=document.getElementById('tut-dots');
+    dots.innerHTML='';
+    for(let i=0;i<total;i++){const d=document.createElement('span');d.className='tut-dot'+(i===tutStep?' active':'');dots.appendChild(d);}
+    // buttons
+    const prev=document.getElementById('tut-prev');
+    const next=document.getElementById('tut-next');
+    prev.style.visibility=tutStep===0?'hidden':'visible';
+    next.textContent=tutStep===total-1?'完成 ✓':'下一步 →';
+    // spotlight + card position
+    const spot=document.getElementById('tutorial-spotlight');
+    const card=document.getElementById('tutorial-card');
+    if(s.target){
+      const el=document.querySelector(s.target);
+      if(el){
+        const r=el.getBoundingClientRect();
+        const pad=8;
+        spot.style.cssText=`left:${r.left-pad}px;top:${r.top-pad}px;width:${r.width+pad*2}px;height:${r.height+pad*2}px;opacity:1;`;
+        const cardW=300, cardH=220, margin=14;
+        let top,left;
+        if(r.top>window.innerHeight/2){top=r.top-pad-margin-cardH;}
+        else{top=r.bottom+pad+margin;}
+        left=r.left+r.width/2-cardW/2;
+        left=Math.max(14,Math.min(window.innerWidth-cardW-14,left));
+        top=Math.max(14,Math.min(window.innerHeight-cardH-14,top));
+        card.style.cssText=`left:${left}px;top:${top}px;transform:none;`;
+      }
+    }else{
+      spot.style.opacity='0';
+      card.style.cssText='top:50%;left:50%;transform:translate(-50%,-50%);';
+    }
+  }
+
+  document.getElementById('help-btn').addEventListener('click',tutShow);
+  document.getElementById('tut-skip').addEventListener('click',tutClose);
+  document.getElementById('tut-prev').addEventListener('click',()=>{if(tutStep>0){tutStep--;tutRender();}});
+  document.getElementById('tut-next').addEventListener('click',()=>{
+    if(tutStep<TUTORIAL_STEPS.length-1){tutStep++;tutRender();}else tutClose();
+  });
+  // click outside card closes
+  document.getElementById('tutorial-overlay').addEventListener('click',e=>{
+    if(e.target===document.getElementById('tutorial-overlay'))tutClose();
+  });
+  // keyboard nav
+  document.addEventListener('keydown',e=>{
+    if(!document.getElementById('tutorial-overlay').classList.contains('active'))return;
+    if(e.key==='ArrowRight'||e.key==='Enter'){e.preventDefault();if(tutStep<TUTORIAL_STEPS.length-1){tutStep++;tutRender();}else tutClose();}
+    if(e.key==='ArrowLeft'){e.preventDefault();if(tutStep>0){tutStep--;tutRender();}}
+    if(e.key==='Escape'){e.preventDefault();tutClose();}
   });
 
   /* ── init ── */
